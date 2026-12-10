@@ -1,0 +1,6 @@
+data/
+examples/demo/*.xlsx
+__pycache__/
+*.pyc
+.pytest_cache/
+pytest-cache-files-*/

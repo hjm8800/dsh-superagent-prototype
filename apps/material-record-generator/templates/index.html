@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>工程物资全过程管理记录表生成器</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">物</div>
+        <div>
+          <h1>工程物资全过程管理记录表生成器</h1>
+          <p>选择项目，自动填充项目信息、需求计划数据与综合领料数据，一个项目一张记录表</p>
+        </div>
+      </div>
+      <div class="status" id="status-chips">
+        <span class="chip" id="chip-data">数据：未载入</span>
+        <span class="chip" id="chip-template">模板：内置模板</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="toast" id="toast" hidden></div>
+
+    <section class="card" id="card-files">
+      <div class="card-head">
+        <div>
+          <h2><span class="step">1</span>导入数据文件</h2>
+          <p class="muted">从飞书云空间下载的两份导出文件，只会保存在本服务所在机器的 <code>data/</code> 目录。</p>
+        </div>
+        <button class="btn ghost" id="btn-demo" type="button">载入演示数据</button>
+      </div>
+
+      <div class="file-grid">
+        <label class="file-box" id="box-requisition">
+          <input type="file" id="file-requisition" accept=".xlsx,.xlsm" hidden />
+          <div class="file-icon">领</div>
+          <div class="file-body">
+            <strong>综合领料查询明细</strong>
+            <span class="muted">必填 · 综合领料数据来源</span>
+            <span class="file-name" id="name-requisition">未选择文件</span>
+          </div>
+        </label>
+        <label class="file-box" id="box-demand">
+          <input type="file" id="file-demand" accept=".xlsx,.xlsm" hidden />
+          <div class="file-icon">需</div>
+          <div class="file-body">
+            <strong>需求计划查询列表</strong>
+            <span class="muted">必填 · 需求计划数据来源</span>
+            <span class="file-name" id="name-demand">未选择文件</span>
+          </div>
+        </label>
+      </div>
+      <div class="row-actions">
+        <button class="btn primary" id="btn-import" type="button" disabled>上传并解析</button>
+        <span class="hint" id="import-hint">选择两份文件后点击上传</span>
+      </div>
+
+      <div class="template-line">
+        <div>
+          <strong>记录表模板</strong>
+          <span class="muted" id="template-state">当前使用内置模板（结构与飞书模板一致，样式为简化版）</span>
+        </div>
+        <div class="row-actions">
+          <label class="btn ghost small">
+            上传飞书模板 xlsx
+            <input type="file" id="file-template" accept=".xlsx,.xlsm" hidden />
+          </label>
+          <button class="btn ghost small" id="btn-builtin" type="button">恢复内置模板</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="card-project">
+      <div class="card-head">
+        <div>
+          <h2><span class="step">2</span>选择项目</h2>
+          <p class="muted" id="project-hint">先导入数据文件</p>
+        </div>
+        <input class="search" id="project-search" type="search" placeholder="搜索项目编号或名称" disabled />
+      </div>
+      <div class="project-list" id="project-list">
+        <div class="empty">还没有可用的项目数据</div>
+      </div>
+    </section>
+
+    <section class="card is-hidden" id="card-preview">
+      <div class="card-head">
+        <div>
+          <h2><span class="step">3</span>预览并生成</h2>
+          <p class="muted" id="preview-subtitle"></p>
+        </div>
+        <div class="project-name-field">
+          <label class="muted" for="project-name">项目名称（可修改）</label>
+          <input id="project-name" type="text" />
+        </div>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+      <div class="warnings" id="warnings" hidden></div>
+
+      <div class="table-wrap">
+        <table class="preview-table">
+          <thead>
+            <tr>
+              <th class="num">序号</th>
+              <th>物资品类编码</th>
+              <th class="name">物资名称</th>
+              <th class="num">需求数量</th>
+              <th>单位</th>
+              <th>物料类型</th>
+              <th class="num">综合领料</th>
+              <th class="num">单价（不含税）</th>
+              <th class="num">金额（不含税）</th>
+            </tr>
+          </thead>
+          <tbody id="preview-body"></tbody>
+        </table>
+      </div>
+
+      <div class="generate-line">
+        <div class="template-note" id="template-note"></div>
+        <button class="btn primary big" id="btn-generate" type="button">生成并下载记录表</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>数据仅在服务所在机器（本机或单位服务器）处理，不上传外部服务。生成结果保留模板中的公式，打开 Excel / 飞书表格后自动计算。</span>
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
