@@ -46,6 +46,24 @@ npm start
 
 需要 Node.js 只用于跑本地静态服务和测试；正常使用不依赖 Node。
 
+## 部署到自己的域名（手机直接打开）
+
+已部署到 `morebrighter.cn` 那台服务器（43.138.176.177，Caddy 托管静态文件）：
+
+- 站点地址：<https://pk.morebrighter.cn/>（新子域名需先在 DNSPod 加一条 A 记录指向 43.138.176.177）
+- 服务器目录：`/opt/pickleball-king`（`index.html`、`game.html`、`rank.html`、`rules.html`、`*.js`、`style.css`、`engine/king.js`）
+- Caddy 站点块带标记 `# >>> dsh-apps: pickleball-king`，重复部署会整体替换，不影响其他站点
+
+一键部署（本地 PowerShell）：
+
+```powershell
+cd apps/pickleball-king
+.\deploy\deploy.ps1 -Domain pk.morebrighter.cn
+```
+
+脚本做的事：打包 `web/` + `engine/` → scp 上传 → 解压到 `/opt/pickleball-king` → 写入/更新 Caddy 站点块 → 重启 Caddy → 外网验证。
+纯静态站点，不需要 systemd 服务；数据存在每个访问者自己的浏览器里，服务器不保存任何比赛数据。
+
 ## 三种赛制（参考匹客行 / 匹客圈等小程序）
 
 - **经典升降**：胜方升一片场、负方降一片场；每轮结束所有场地拆对重组。
