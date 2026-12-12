@@ -141,7 +141,7 @@
     })
     $('sheetTitle').textContent = '第 ' + roundNumber + ' 轮结果'
     $('sheetSub').textContent = pointsMode
-      ? '点选获胜方，再填双方比分（目标 ' + session.config.targetScore + ' 分，可修改）'
+      ? '直接填双方比分，自动判定胜负（目标 ' + session.config.targetScore + ' 分，可修改）'
       : '点选每片场地的获胜方'
     renderSheet()
     var mask = $('sheetMask')
@@ -189,14 +189,45 @@
       '</div>'
   }
 
+  function judgeText(item) {
+    if (!pointsMode) {
+      return item.winner ? '已选 ' + item.winner + ' 队获胜' : '请选择获胜方'
+    }
+    var a = Number(item.scoreA)
+    var b = Number(item.scoreB)
+    var filled = String(item.scoreA).trim() !== '' && String(item.scoreB).trim() !== ''
+    if (!filled || !isFinite(a) || !isFinite(b)) return '填比分，自动判定胜负'
+    if (a === b) return '比分相同，请核对'
+    return '按比分判定：' + (a > b ? 'A' : 'B') + ' 队胜'
+  }
+
+  /** 记比分模式下按输入框内容更新本场胜负提示（不重绘，避免输入丢焦点）。 */
+  function updateJudge(courtNumber) {
+    var block = document.querySelector('.result[data-court="' + courtNumber + '"]')
+    if (!block) return
+    var item = draft.filter(function (row) { return row.court === courtNumber })[0]
+    if (!item) return
+    var a = Number(item.scoreA)
+    var b = Number(item.scoreB)
+    var filled = String(item.scoreA).trim() !== '' && String(item.scoreB).trim() !== ''
+    var winner = ''
+    if (filled && isFinite(a) && isFinite(b) && a !== b) winner = a > b ? 'A' : 'B'
+    PK.$$('.result__team', block).forEach(function (row) {
+      row.classList.toggle('is-selected', winner !== '' && row.getAttribute('data-team') === winner)
+    })
+    var tip = block.querySelector('.result__tip')
+    if (tip) {
+      tip.textContent = judgeText(item)
+      tip.classList.toggle('result__tip--ok', winner !== '')
+    }
+  }
+
   function renderSheet() {
     $('sheetBody').innerHTML = draft.map(function (item) {
       return '<div class="result" data-court="' + item.court + '">' +
         '<div class="result__head">' +
         '<span class="result__court">' + item.court + ' 号场</span>' +
-        (item.winner
-          ? '<span class="result__tip result__tip--ok">已选 ' + item.winner + ' 队获胜</span>'
-          : '<span class="result__tip">请选择获胜方</span>') +
+        '<span class="result__tip' + (item.winner && !pointsMode ? ' result__tip--ok' : '') + '">' + esc(judgeText(item)) + '</span>' +
         '</div>' +
         teamRow(item, 'A') +
         teamRow(item, 'B') +
@@ -205,6 +236,7 @@
   }
 
   function pickWinner(courtNumber, team) {
+    if (pointsMode) return
     var current = null
     draft = draft.map(function (item) {
       if (item.court !== courtNumber) return item
@@ -215,10 +247,6 @@
         winner: team,
         scoreA: item.scoreA,
         scoreB: item.scoreB
-      }
-      if (pointsMode && next.scoreA === '' && next.scoreB === '') {
-        next.scoreA = team === 'A' ? String(session.config.targetScore) : '0'
-        next.scoreB = team === 'B' ? String(session.config.targetScore) : '0'
       }
       current = next
       return next
@@ -235,19 +263,19 @@
       tip.textContent = '已选 ' + team + ' 队获胜'
       tip.classList.add('result__tip--ok')
     }
-    if (pointsMode) {
-      var scoreA = block.querySelector('input[data-field="scoreA"]')
-      var scoreB = block.querySelector('input[data-field="scoreB"]')
-      if (scoreA) scoreA.value = current.scoreA
-      if (scoreB) scoreB.value = current.scoreB
-    }
   }
 
   function confirmResult() {
     var results = draft.map(function (item) {
+      var winner = item.winner
+      if (pointsMode) {
+        var a = Number(item.scoreA)
+        var b = Number(item.scoreB)
+        winner = a > b ? 'A' : (b > a ? 'B' : '')
+      }
       return {
         court: item.court,
-        winner: item.winner,
+        winner: winner,
         scoreA: item.scoreA,
         scoreB: item.scoreB
       }
@@ -415,9 +443,21 @@
     if (!current) return
     var player = current.players.filter(function (item) { return item.id === playerId })[0]
     if (!player) return
+    var assignment = King.getCurrentAssignment(current)
+    var onCourt = (assignment.courts || []).some(function (court) {
+      return court.teamA.indexOf(playerId) >= 0 || court.teamB.indexOf(playerId) >= 0
+    })
+    var hasRest = (assignment.restQueue || []).length > 0
+    var message = '如果本轮在场上，会由轮空队列里排队最久的人补位。'
+    if (onCourt && !hasRest && current.players.length - 1 < current.config.courts * 4) {
+      var remaining = current.players.length - 1
+      message = '正好满场、又没人补位：离场后场地会自动减为 ' +
+        Math.max(1, Math.min(current.config.courts, Math.floor(remaining / 4))) +
+        ' 片，剩下 ' + remaining + ' 人重新排本轮。'
+    }
     PK.confirm({
       title: '让「' + player.name + '」离场？',
-      message: '如果本轮在场上，会由轮空队列里排队最久的人补位。',
+      message: message,
       confirmText: '离场',
       cancelText: '取消'
     }).then(function (ok) {
@@ -487,6 +527,7 @@
         next[field] = input.value
         return next
       })
+      updateJudge(court)
     })
   }
 

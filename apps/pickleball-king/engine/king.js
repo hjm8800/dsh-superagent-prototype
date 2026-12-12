@@ -375,6 +375,10 @@ function applyChangesToAssignment (assignment, session, atRound) {
 /** 当前（下一轮）对阵；比赛结束后返回 null。会重放历史轮次与人员调整。 */
 function getCurrentAssignment (session) {
   if (!session || session.status === 'finished') return null
+  var rebuilt = (session.rebuilds || []).filter(function (item) {
+    return item.atRound === session.rounds.length
+  })[0]
+  if (rebuilt) return cloneAssignment(rebuilt.assignment)
   var assignment = cloneAssignment(session.initial)
   applyChangesToAssignment(assignment, session, 0)
   for (var i = 0; i < session.rounds.length; i++) {
@@ -419,16 +423,8 @@ function validateRosterChange (session, change) {
       errors.push('球员不存在或已经离场')
       return errors
     }
-    if (session.players.length - 1 < session.config.courts * 4) {
-      errors.push('人不够 ' + session.config.courts + ' 片场地了，不能再减人；可以等比赛结束或减少场地')
-      return errors
-    }
-    var assignment = getCurrentAssignment(session)
-    var onCourt = assignment.courts.some(function (court) {
-      return court.teamA.indexOf(target.id) >= 0 || court.teamB.indexOf(target.id) >= 0
-    })
-    if (onCourt && assignment.restQueue.length === 0) {
-      errors.push('「' + target.name + '」本轮在场上，现在没有轮空球员可以补位：先加人替换，或等本轮结束后再让他离场')
+    if (session.players.length - 1 < MIN_PLAYERS) {
+      errors.push('至少保留 ' + MIN_PLAYERS + ' 人才能继续比赛')
     }
   } else {
     errors.push('未知的调整类型')
@@ -437,9 +433,19 @@ function validateRosterChange (session, change) {
 }
 
 /**
+ * 人不够当前场地数时，缩减场地并从剩下的人重新排本轮。
+ * 例如 8 人 2 片场（正好满场）走 1 人：减为 1 片场，7 人重排（4 人上场、3 人排队）。
+ */
+function rebuildForShorterRoster (session, players) {
+  var newCourts = Math.max(1, Math.min(session.config.courts, Math.floor(players.length / 4)))
+  return { courts: newCourts, assignment: buildAssignment(players, newCourts) }
+}
+
+/**
  * 中途加人 / 减人，返回新的 session（不修改入参）。
  * add: {kind:'add', name:'小明'}  —— 加到轮空队尾，下一轮可以上场
- * remove: {kind:'remove', playerId:'p_x'} —— 离场；若本轮在场上，用排队最久的人补位
+ * remove: {kind:'remove', playerId:'p_x'} —— 离场；若本轮在场上，用排队最久的人补位；
+ *         人数刚好满场时自动缩减场地并重排本轮（如 8 人 2 场走 1 人 → 1 片场 7 人轮换）。
  */
 function applyRosterChange (session, change, now) {
   var errors = validateRosterChange(session, change)
@@ -462,12 +468,27 @@ function applyRosterChange (session, change, now) {
     })
   }
   var target = findPlayer(session, change.playerId)
-  return Object.assign({}, session, {
-    players: session.players.filter(function (player) { return player.id !== target.id }),
+  var players = session.players.filter(function (item) { return item.id !== target.id })
+  var assignment = getCurrentAssignment(session)
+  var onCourt = assignment.courts.some(function (court) {
+    return court.teamA.indexOf(target.id) >= 0 || court.teamB.indexOf(target.id) >= 0
+  })
+  var needsRebuild = onCourt && assignment.restQueue.length === 0 && players.length < session.config.courts * 4
+  var changeRecord = { atRound: atRound, kind: 'remove', playerId: target.id }
+  var next = Object.assign({}, session, {
+    players: players,
     leftPlayers: (session.leftPlayers || []).concat([target]),
-    changes: (session.changes || []).concat([{ atRound: atRound, kind: 'remove', playerId: target.id }]),
+    changes: (session.changes || []).concat([changeRecord]),
     updatedAt: timestamp
   })
+  if (!needsRebuild) return next
+
+  var rebuilt = rebuildForShorterRoster(session, players)
+  changeRecord.prevCourts = session.config.courts
+  next.config = Object.assign({}, session.config, { courts: rebuilt.courts })
+  next.rebuilds = (session.rebuilds || []).filter(function (item) { return item.atRound !== atRound })
+  next.rebuilds.push({ atRound: atRound, assignment: rebuilt.assignment })
+  return next
 }
 
 function validateResults (assignment, results, config) {
@@ -480,32 +501,37 @@ function validateResults (assignment, results, config) {
   assignment.courts.forEach(function (court) {
     var result = byCourt[court.court]
     if (!result) {
-      errors.push(court.court + ' 号场还没选获胜方')
+      errors.push(court.court + ' 号场还没填结果')
       return
     }
-    if (result.winner !== 'A' && result.winner !== 'B') {
-      errors.push(court.court + ' 号场获胜方无效')
+    if (!pointsMode) {
+      if (result.winner !== 'A' && result.winner !== 'B') {
+        errors.push(court.court + ' 号场还没选获胜方')
+      }
       return
     }
-    if (!pointsMode) return
+    // 记比分模式：按比分自动判定胜负，不再要求勾选获胜方
     var scoreA = Number(result.scoreA)
     var scoreB = Number(result.scoreB)
     if (!isFinite(scoreA) || !isFinite(scoreB) || scoreA < 0 || scoreB < 0 ||
-        String(result.scoreA).trim() === '' || String(result.scoreB).trim() === '') {
+        String(result.scoreA == null ? '' : result.scoreA).trim() === '' ||
+        String(result.scoreB == null ? '' : result.scoreB).trim() === '') {
       errors.push(court.court + ' 号场请填写双方比分')
       return
     }
     if (scoreA === scoreB) {
-      errors.push(court.court + ' 号场比分不能相同')
-      return
-    }
-    var winnerScore = result.winner === 'A' ? scoreA : scoreB
-    var loserScore = result.winner === 'A' ? scoreB : scoreA
-    if (winnerScore < loserScore) {
-      errors.push(court.court + ' 号场获胜方比分应更高')
+      errors.push(court.court + ' 号场比分不能相同（按比分自动判定胜负）')
     }
   })
   return errors
+}
+
+/** 记比分模式下按比分判定获胜方。 */
+function scoreWinner (result) {
+  var scoreA = Number(result.scoreA)
+  var scoreB = Number(result.scoreB)
+  if (!isFinite(scoreA) || !isFinite(scoreB) || scoreA === scoreB) return ''
+  return scoreA > scoreB ? 'A' : 'B'
 }
 
 /** 结算一轮，返回新的 session（不修改入参）。 */
@@ -528,10 +554,16 @@ function completeRound (session, results, now) {
     if (pointsMode) {
       result.scoreA = Number(raw.scoreA)
       result.scoreB = Number(raw.scoreB)
+      // 记比分模式下不勾选胜方，直接按比分判定
+      result.winner = scoreWinner(raw)
     }
     return result
   })
   var timestamp = now || Date.now()
+  // 本轮用了「场地缩减后重排」的对阵时，结算后清掉这条临时重排记录
+  var rebuilds = (session.rebuilds || []).filter(function (item) {
+    return item.atRound !== session.rounds.length
+  })
   return Object.assign({}, session, {
     rounds: session.rounds.concat([{
       number: session.rounds.length + 1,
@@ -539,6 +571,7 @@ function completeRound (session, results, now) {
       results: cleaned,
       createdAt: timestamp
     }]),
+    rebuilds: rebuilds,
     updatedAt: timestamp
   })
 }
@@ -550,6 +583,8 @@ function undoLastRound (session, now) {
   var players = session.players.slice()
   var leftPlayers = (session.leftPlayers || []).slice()
   var changes = []
+  var config = Object.assign({}, session.config)
+  var rebuilds = []
   ;(session.changes || []).forEach(function (change) {
     if (change.atRound <= rounds.length) {
       changes.push(change)
@@ -561,13 +596,19 @@ function undoLastRound (session, now) {
       var left = leftPlayers.filter(function (player) { return player.id === change.playerId })[0]
       leftPlayers = leftPlayers.filter(function (player) { return player.id !== change.playerId })
       if (left) players.push(left)
+      if (change.prevCourts) config.courts = change.prevCourts
     }
+  })
+  ;(session.rebuilds || []).forEach(function (item) {
+    if (item.atRound <= rounds.length) rebuilds.push(item)
   })
   return Object.assign({}, session, {
     rounds: rounds,
     players: players,
     leftPlayers: leftPlayers,
     changes: changes,
+    rebuilds: rebuilds,
+    config: config,
     updatedAt: now || Date.now()
   })
 }

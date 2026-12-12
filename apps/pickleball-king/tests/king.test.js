@@ -1,4 +1,4 @@
-'use strict'
+﻿'use strict'
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -310,13 +310,51 @@ test('中途减人：场上球员由轮空队列补位', () => {
   assert.equal(new Set(ids).size, 8)
 })
 
-test('中途减人：场上没人可补位时会被拒绝', () => {
-  const session = makeSession(8, 2)
+test('中途减人：场上没人可补位时自动缩减场地并重排本轮', () => {
+  let session = makeSession(8, 2)
+  const before = king.getCurrentAssignment(session)
+  const leaving = before.courts[0].teamA[0]
+  session = king.applyRosterChange(session, { kind: 'remove', playerId: leaving })
+  assert.equal(session.players.length, 7)
+  assert.equal(session.config.courts, 1)
+  const after = king.getCurrentAssignment(session)
+  assert.equal(after.courts.length, 1)
+  assert.equal(after.courts[0].teamA.length + after.courts[0].teamB.length, 4)
+  const ids = allIds(after)
+  assert.equal(ids.length, 7)
+  assert.equal(new Set(ids).size, 7)
+  assert.ok(!ids.includes(leaving))
+
+  // 缩减场地后仍能正常打完这一轮并进入下一轮
+  const completed = completeRound(session, () => 'A')
+  assert.equal(completed.rounds.length, 1)
+  assert.equal(completed.config.courts, 1)
+  const next = king.getCurrentAssignment(completed)
+  assert.equal(next.courts.length, 1)
+  assert.equal(new Set(allIds(next)).size, 7)
+})
+
+test('中途减人：满场时离场后撤销可恢复人数与场地数', () => {
+  let session = makeSession(10, 2)
+  session = completeRound(session)
+  const before = king.getCurrentAssignment(session)
+  const leaving = before.courts[1].teamA[0]
+  session = king.applyRosterChange(session, { kind: 'remove', playerId: leaving })
+  assert.equal(session.players.length, 9)
+  assert.equal(session.config.courts, 2)
+  session = king.undoLastRound(session)
+  assert.equal(session.rounds.length, 0)
+  assert.equal(session.players.length, 10)
+  assert.equal(session.config.courts, 2)
+  assert.equal(new Set(allIds(king.getCurrentAssignment(session))).size, 10)
+})
+
+test('中途减人：不足 4 人时拒绝', () => {
+  const session = makeSession(4, 1)
   const assignment = king.getCurrentAssignment(session)
   const leaving = assignment.courts[0].teamA[0]
   const errors = king.validateRosterChange(session, { kind: 'remove', playerId: leaving })
-  assert.ok(errors.length > 0)
-  assert.ok(errors.some((message) => /人不够|没有轮空球员/.test(message)), errors.join('; '))
+  assert.ok(errors.some((message) => /至少保留 4/.test(message)))
   assert.throws(() => king.applyRosterChange(session, { kind: 'remove', playerId: leaving }))
 })
 
@@ -334,20 +372,29 @@ test('撤销上一轮时一并回退该轮后的人员调整', () => {
 
 test('completeRound 校验结果，缺少胜方时抛错', () => {
   const session = makeSession(8, 2)
-  assert.throws(() => king.completeRound(session, []), /还没选获胜方/)
+  assert.throws(() => king.completeRound(session, []), /还没填结果/)
   const assignment = king.getCurrentAssignment(session)
   const partial = resultsFor(assignment, () => 'A').slice(0, 1)
-  assert.throws(() => king.completeRound(session, partial), /还没选获胜方/)
+  assert.throws(() => king.completeRound(session, partial), /还没填结果/)
 })
 
-test('记比分模式校验比分', () => {
+test('记比分模式：填比分自动判定胜负，不用勾选胜方', () => {
   const session = makeSession(4, 1, { scoreMode: king.SCORE_MODE_POINTS })
-  const assignment = king.getCurrentAssignment(session)
-  assert.throws(() => king.completeRound(session, [{ court: 1, winner: 'A', scoreA: 5, scoreB: 5 }]), /不能相同/)
-  assert.throws(() => king.completeRound(session, [{ court: 1, winner: 'A', scoreA: 9, scoreB: 11 }]), /比分应更高/)
-  const completed = king.completeRound(session, [{ court: 1, winner: 'A', scoreA: 11, scoreB: 9 }], 1700000001000)
+  assert.throws(() => king.completeRound(session, [{ court: 1, scoreA: 5, scoreB: 5 }]), /不能相同/)
+  assert.throws(() => king.completeRound(session, [{ court: 1, scoreA: '', scoreB: 9 }]), /请填写双方比分/)
+  // 不传 winner，按比分判定
+  const completed = king.completeRound(session, [{ court: 1, scoreA: 9, scoreB: 11 }], 1700000001000)
   assert.equal(completed.rounds.length, 1)
-  assert.equal(completed.rounds[0].results[0].scoreA, 11)
+  assert.equal(completed.rounds[0].results[0].winner, 'B')
+  assert.equal(completed.rounds[0].results[0].scoreA, 9)
+  assert.equal(completed.rounds[0].results[0].scoreB, 11)
+  const standings = king.computeStandings(completed)
+  const winnerIds = completed.rounds[0].assignment.courts[0].teamB
+  winnerIds.forEach((id) => {
+    const stat = standings.filter((item) => item.id === id)[0]
+    assert.equal(stat.wins, 1)
+    assert.equal(stat.diff, 2)
+  })
 })
 
 test('撤销最后一轮后，当前对阵恢复为该轮的对阵', () => {
@@ -427,3 +474,4 @@ test('轮次视图带姓名，可用于历史回顾', () => {
   assert.equal(view.courts[0].isKing, true)
   assert.equal(view.restQueue.length, 0)
 })
+
