@@ -140,7 +140,9 @@
       }
     })
     $('sheetTitle').textContent = '第 ' + roundNumber + ' 轮结果'
-    $('sheetSub').textContent = pointsMode ? '点选获胜方，再填双方比分' : '点选每片场地的获胜方'
+    $('sheetSub').textContent = pointsMode
+      ? '点选获胜方，再填双方比分（目标 ' + session.config.targetScore + ' 分，可修改）'
+      : '点选每片场地的获胜方'
     renderSheet()
     var mask = $('sheetMask')
     var sheet = $('resultSheet')

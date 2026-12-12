@@ -97,13 +97,18 @@
           <button type="button" data-mode="points">记比分</button>
         </div>
       </div>
-      <div class="setting" id="targetRow" hidden>
-        <div class="setting__label"><span class="setting__name">每局目标分</span></div>
-        <div class="score-options" id="targetOptions">
-          <button type="button" data-score="11">11</button>
-          <button type="button" data-score="15">15</button>
-          <button type="button" data-score="21">21</button>
+      <div class="setting" id="targetRow">
+        <div class="setting__label">
+          <span class="setting__name">每局目标分</span>
+          <span class="setting__note">只记胜负时仅作参考；记比分模式按它预填获胜方比分</span>
         </div>
+      </div>
+      <div class="score-options" id="targetOptions">
+        <button type="button" class="score-option" data-score="7">7</button>
+        <button type="button" class="score-option" data-score="11">11</button>
+        <button type="button" class="score-option" data-score="15">15</button>
+        <button type="button" class="score-option" data-score="21">21</button>
+        <label class="score-custom" id="targetCustomWrap"><input id="targetCustom" type="number" min="1" max="99" inputmode="numeric" placeholder="自定义"></label>
       </div>
       <div class="hint-line" id="settingHint"></div>
     </section>

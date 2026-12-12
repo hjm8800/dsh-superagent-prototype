@@ -101,10 +101,16 @@
       button.classList.toggle('is-active', button.getAttribute('data-mode') === state.mode)
     })
     $('modeNote').textContent = MODE_NOTES[state.mode] || MODE_NOTES.classic
-    $('targetRow').hidden = state.scoreMode !== 'points'
+    var presets = [7, 11, 15, 21]
+    var isPreset = presets.indexOf(Number(state.targetScore)) >= 0
     PK.$$('#targetOptions button').forEach(function (button) {
-      button.classList.toggle('is-active', Number(button.getAttribute('data-score')) === state.targetScore)
+      button.classList.toggle('is-active', Number(button.getAttribute('data-score')) === Number(state.targetScore))
     })
+    var customWrap = $('targetCustomWrap')
+    var customInput = $('targetCustom')
+    customWrap.classList.toggle('is-active', !isPreset)
+    if (!isPreset) customInput.value = state.targetScore
+    else customInput.value = ''
     renderMeta()
   }
 
@@ -304,6 +310,17 @@
       var score = Number(event.target.getAttribute('data-score'))
       if (!score) return
       state.targetScore = score
+      renderSettings()
+    })
+    $('targetCustom').addEventListener('change', function () {
+      var input = $('targetCustom')
+      var value = Math.round(Number(input.value))
+      if (!value || value < 1) {
+        PK.toast('自定义分数填 1–99')
+        input.value = state.targetScore
+        return
+      }
+      state.targetScore = Math.min(99, Math.max(1, value))
       renderSettings()
     })
     $('startBtn').addEventListener('click', startGame)

@@ -600,7 +600,9 @@ a {
 
 .score-options {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  padding: 2px 0 12px;
 }
 
 .score-option {
@@ -617,6 +619,37 @@ a {
 .score-option.is-active {
   background: var(--yellow);
   color: #221a03;
+}
+
+.score-custom {
+  display: inline-flex;
+  width: 84px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1.5px solid #ece8da;
+  background: #fff;
+  overflow: hidden;
+}
+
+.score-custom input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+}
+
+.score-custom input::placeholder {
+  color: #b0b8b1;
+  font-weight: 400;
+}
+
+.score-custom.is-active {
+  border-color: var(--yellow);
+  background: #fff8e3;
 }
 
 .hint-line {

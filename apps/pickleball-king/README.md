@@ -8,21 +8,25 @@
 
 ## 截图
 
-| 首页 · 开一场 | 比赛进行中 |
+| 首页 · 开一场 | 场地 / 赛制 / 目标分设置 |
 | --- | --- |
-| ![首页](../../docs/shots/pickleball-king/home.png) | ![比赛](../../docs/shots/pickleball-king/game.png) |
+| ![首页](../../docs/shots/pickleball-king/home.png) | ![设置](../../docs/shots/pickleball-king/settings.png) |
 
-| 比赛中途加人 / 减人 | 录入本轮结果 |
+| 比赛进行中 | 比赛中途加人 / 减人 |
 | --- | --- |
-| ![人员调整](../../docs/shots/pickleball-king/roster.png) | ![结果录入](../../docs/shots/pickleball-king/result.png) |
+| ![比赛](../../docs/shots/pickleball-king/game.png) | ![人员调整](../../docs/shots/pickleball-king/roster.png) |
 
-| 战绩排名 | 本场战报（结束后） |
+| 录入本轮结果 | 战绩排名 |
 | --- | --- |
-| ![排名](../../docs/shots/pickleball-king/rank.png) | ![战报](../../docs/shots/pickleball-king/report.png) |
+| ![结果录入](../../docs/shots/pickleball-king/result.png) | ![排名](../../docs/shots/pickleball-king/rank.png) |
 
-| 擂台模式排名（按积分） | 玩法规则 |
+| 本场战报（结束后） | 擂台模式排名（按积分） |
 | --- | --- |
-| ![擂台模式排名](../../docs/shots/pickleball-king/ladder.png) | ![规则](../../docs/shots/pickleball-king/rules.png) |
+| ![战报](../../docs/shots/pickleball-king/report.png) | ![擂台模式排名](../../docs/shots/pickleball-king/ladder.png) |
+
+| 玩法规则 |
+| --- |
+| ![规则](../../docs/shots/pickleball-king/rules.png) |
 
 > 截图由 Edge（Chromium）按手机尺寸 430px 宽真实渲染，数据为虚构演示数据。
 
@@ -51,7 +55,7 @@ npm start
 ## 怎么玩
 
 1. **录球员**：输入名字添加，至少 4 人、开局人数为偶数；会自动带出上次名单。
-2. **选场地和赛制**：场地数量 1–4 片自由选；三种赛制随时切换。
+2. **选场地和赛制**：场地数量 1–4 片自由选；三种赛制随时切换；每局目标分随时可选（7 / 11 / 15 / 21 分或自定义 1–99）。
 3. **打第一轮**：随机分组、随机配对。
 4. **每轮录结果**：点「录入本轮结果」，点选每片场地的获胜方（记比分模式再填比分）。
 5. **自动排下一轮**：按所选赛制自动升降场、拆对重组、轮空/候补排队。
@@ -68,7 +72,7 @@ npm start
 - 擂台模式：赢方升场，输方全部进候选池排队；1 号场擂主固定搭档守擂，其余位置由候选池最前面的人补位；排名按积分（胜 1 分、擂主战再 +1）。
 - 轮空：人数多于「4 × 场地数」时，多出来的人按先后排队；每轮最低场负方下场排队，排队最久的人补位。中途加人/减人后允许奇数人数，轮空队列里始终有一人轮换休息。
 - 只有 1 片场地且有人排队时（经典国王擂台）：胜方搭档保持不变守擂，排队最久的人上场挑战；只有 4 人时胜方与负方拆开重赛，避免连续打同一对。
-- 计分：可只记胜负，也可记双方比分；经典/国王模式按 胜场 → 胜率 → 净胜分排序，擂台模式按积分排序。
+- 计分：可只记胜负，也可记双方比分；每局目标分可选 7/11/15/21 或自定义 1–99（只记胜负时仅作参考，记比分模式按目标分预填获胜方比分，可修改）。经典/国王模式按 胜场 → 胜率 → 净胜分排序，擂台模式按积分排序。
 - 规则参考匹客行 PkGo、匹客圈等小程序公布的国王/擂台模式整理；如果现场习惯不同，改 `engine/king.js` 即可，逻辑都是纯函数并有单元测试覆盖。
 
 ## 演示数据
