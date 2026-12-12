@@ -32,7 +32,15 @@
 
 ## 快速开始
 
-**方式一：起一个本地静态服务（推荐）**
+**手机上直接用（已部署）：<https://pk.morebrighter.cn/>**
+
+用手机浏览器或微信里打开这个地址即可，不用安装、不用登录；数据存在各自手机浏览器里。
+
+| 手机打开首页 | 手机比赛页 |
+| --- | --- |
+| ![手机首页](../../docs/shots/pickleball-king/deployed-home.png) | ![手机比赛页](../../docs/shots/pickleball-king/deployed-game.png) |
+
+**本地开发 / 自己电脑上用**
 
 ```powershell
 cd apps/pickleball-king
@@ -40,17 +48,14 @@ npm start
 # 浏览器打开 http://127.0.0.1:8770/web/index.html
 ```
 
-**方式二：直接双击文件**
+也可以直接双击 `web/index.html`（不需要安装依赖；数据存在浏览器 localStorage 里）。需要 Node.js 只用于跑本地静态服务和测试；正常使用不依赖 Node。
 
-直接双击 `web/index.html` 也能用（不需要安装依赖；数据存在浏览器 localStorage 里）。
-
-需要 Node.js 只用于跑本地静态服务和测试；正常使用不依赖 Node。
-
-## 部署到自己的域名（手机直接打开）
+## 部署到自己的域名
 
 已部署到 `morebrighter.cn` 那台服务器（43.138.176.177，Caddy 托管静态文件）：
 
-- 站点地址：<https://pk.morebrighter.cn/>（新子域名需先在 DNSPod 加一条 A 记录指向 43.138.176.177）
+- 站点地址：<https://pk.morebrighter.cn/>（Let's Encrypt 证书自动续期；HTTP 自动跳转 HTTPS）
+- DNS：DNSPod 上 `pk` 主机记录 → A → 43.138.176.177
 - 服务器目录：`/opt/pickleball-king`（`index.html`、`game.html`、`rank.html`、`rules.html`、`*.js`、`style.css`、`engine/king.js`）
 - Caddy 站点块带标记 `# >>> dsh-apps: pickleball-king`，重复部署会整体替换，不影响其他站点
 
@@ -63,6 +68,8 @@ cd apps/pickleball-king
 
 脚本做的事：打包 `web/` + `engine/` → scp 上传 → 解压到 `/opt/pickleball-king` → 写入/更新 Caddy 站点块 → 重启 Caddy → 外网验证。
 纯静态站点，不需要 systemd 服务；数据存在每个访问者自己的浏览器里，服务器不保存任何比赛数据。
+
+> 说明：服务器 Caddy 全局配置是 `admin off`，改完配置只能 `systemctl restart caddy`（不能用 reload）；脚本已按这个来。
 
 ## 三种赛制（参考匹客行 / 匹客圈等小程序）
 
