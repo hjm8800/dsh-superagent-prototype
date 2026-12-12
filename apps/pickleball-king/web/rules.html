@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>匹克球国王 · 玩法规则</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="hero hero--compact">
+    <div class="hero__glow"></div>
+    <div class="hero__kicker">HOW TO PLAY</div>
+    <h1 class="hero__title">国王赛怎么打？</h1>
+    <p class="hero__sub">King of the Court · 升降场 · 每轮换搭档</p>
+  </header>
+
+  <main class="body">
+    <section class="card rule">
+      <div class="rule__head"><span class="rule__index">01</span><span class="rule__title">两句话记住规则</span></div>
+      <p class="rule__text">赢的升一片场，输的降一片场；赢的留在国王场守擂，最低场输的留下（人多时下场排队）。</p>
+      <p class="rule__text">每一轮结束时拆开搭档重新配对，所以想一直赢，得跟不同的人都配得来。</p>
+    </section>
+
+    <section class="card rule">
+      <div class="rule__head"><span class="rule__index">02</span><span class="rule__title">排场与升降</span></div>
+      <div class="step"><span class="step__no">1</span><div class="step__body">场地从 <span class="strong">1 号场</span>（国王场）往下编号，每片场 4 人、A/B 两队双打。</div></div>
+      <div class="step"><span class="step__no">2</span><div class="step__body">第一轮随机分组、随机配对，不用抽签排种子。</div></div>
+      <div class="step"><span class="step__no">3</span><div class="step__body">每轮打完：<span class="strong">胜方升一片场，负方降一片场</span>。</div></div>
+      <div class="step"><span class="step__no">4</span><div class="step__body">1 号场胜方留下守擂，2 号场胜方升上来挑战；1 号场负方降到 2 号场。</div></div>
+      <div class="step"><span class="step__no">5</span><div class="step__body">最低场负方留下；有人排队时，最低场负方下场排队，排队最久的一对补位。</div></div>
+      <div class="step"><span class="step__no">6</span><div class="step__body">升降后同场地的两对拆开、交叉重组，成为下一轮的 A/B 队。</div></div>
+    </section>
+
+    <section class="card rule">
+      <div class="rule__head"><span class="rule__index">03</span><span class="rule__title">搭档怎么换（示例）</span></div>
+      <div class="example">
+        <div class="example__round">上一轮 · 2 号场</div>
+        <div class="example__line"><span class="example__win">张三 + 李四</span><span class="example__score">胜</span><span class="example__lose">王五 + 赵六</span></div>
+      </div>
+      <div class="example__arrow">↓ 交叉拆对 ↓</div>
+      <div class="example">
+        <div class="example__round">下一轮 · 1 号场（与 1 号场胜方汇合后）</div>
+        <div class="example__line"><span class="example__team">张三 + 王五</span><span class="example__vs">VS</span><span class="example__team">李四 + 赵六</span></div>
+      </div>
+      <p class="rule__note">实际配对左右队可以转球拍决定，网页版会自动交叉拆对。</p>
+    </section>
+
+    <section class="card rule">
+      <div class="rule__head"><span class="rule__index">04</span><span class="rule__title">计分与排名</span></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">开局可选「只记胜负」或「记比分」。记比分时填写双方比分，用来算净胜分。</div></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">排名顺序：胜场 → 胜率 → 净胜分 → 轮空次数少者优先。</div></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">轮空只计入「轮空」次数，不算输；下一轮轮到排队最久的一对补上。</div></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">目标分只是记录参考，网页版不强制到分；按现场习惯打 11 分、15 分或限时都可以。</div></div>
+    </section>
+
+    <section class="card rule">
+      <div class="rule__head"><span class="rule__index">05</span><span class="rule__title">人数怎么配</span></div>
+      <div class="table">
+        <div class="table__row table__row--head"><span class="table__cell">人数</span><span class="table__cell">场地</span><span class="table__cell">每轮轮空</span></div>
+        <div class="table__row"><span class="table__cell">8 人</span><span class="table__cell">2 片</span><span class="table__cell">0 人</span></div>
+        <div class="table__row"><span class="table__cell">10 人</span><span class="table__cell">2 片</span><span class="table__cell">2 人</span></div>
+        <div class="table__row"><span class="table__cell">12 人</span><span class="table__cell">3 片</span><span class="table__cell">0 人</span></div>
+        <div class="table__row"><span class="table__cell">14 人</span><span class="table__cell">3 片</span><span class="table__cell">2 人</span></div>
+      </div>
+      <p class="rule__note">人数保持偶数：双打按 2 人配对升降，奇数时请增减 1 人。</p>
+    </section>
+
+    <section class="card rule">
+      <div class="rule__head"><span class="rule__index">06</span><span class="rule__title">用起来的小提示</span></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">录错比分：比赛页点「撤销」，回退上一轮重新录。</div></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">打完点「结束」，生成战报并复制成文字，直接发到球友群。</div></div>
+      <div class="step"><span class="step__no">·</span><div class="step__body">数据只存在当前浏览器里，不用登录、不联网；换设备或清缓存后不同步。</div></div>
+    </section>
+
+    <nav class="foot-links">
+      <a href="index.html">返回首页</a>
+      <span>·</span>
+      <a href="rank.html">战绩排名</a>
+    </nav>
+    <div class="bottom-space"></div>
+  </main>
+</div>
+</body>
+</html>

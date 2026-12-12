@@ -1,4 +1,4 @@
 node_modules/
-project.private.config.json
 .DS_Store
 Thumbs.db
+*.log

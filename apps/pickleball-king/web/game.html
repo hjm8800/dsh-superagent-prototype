@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>匹克球国王 · 比赛进行中</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="hero hero--compact">
+    <div class="hero__glow"></div>
+    <div class="round-head">
+      <div>
+        <span class="round-head__label">ROUND</span>
+        <span class="round-head__num" id="roundNumber">1</span>
+      </div>
+      <div class="round-head__tools">
+        <button class="tool-btn" id="undoBtn" type="button">撤销</button>
+        <button class="tool-btn" id="rankBtn" type="button">排名</button>
+        <button class="tool-btn" id="finishBtn" type="button">结束</button>
+      </div>
+    </div>
+    <div class="hero__meta-line" id="roundMeta"></div>
+  </header>
+
+  <main class="body">
+    <div class="rest" id="restCard" hidden>
+      <div class="rest__head">💤 本轮轮空排队</div>
+      <div class="rest__players" id="restPlayers"></div>
+      <div class="rest__note">下一轮由排队最久的一对补上最低场</div>
+    </div>
+
+    <div id="courts"></div>
+
+    <p class="game-tip">每轮所有场地同时开打，打完一起录结果；系统自动升降场、拆搭档、排下一轮。</p>
+    <div class="bottom-space"></div>
+  </main>
+
+  <div class="fixed-bar">
+    <button class="primary-btn" id="resultBtn" type="button">录入本轮结果</button>
+  </div>
+
+  <div class="sheet-mask" id="sheetMask" hidden></div>
+  <section class="sheet" id="resultSheet" hidden aria-modal="true" role="dialog">
+    <div class="sheet__grab"></div>
+    <div class="sheet__head">
+      <div>
+        <div class="sheet__title" id="sheetTitle">第 1 轮结果</div>
+        <div class="sheet__sub" id="sheetSub">点选每片场地的获胜方</div>
+      </div>
+      <button class="sheet__close" id="sheetClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="sheet__body" id="sheetBody"></div>
+    <div class="sheet__footer">
+      <button class="primary-btn" id="confirmResult" type="button">确认，生成下一轮</button>
+    </div>
+  </section>
+</div>
+
+<script src="../engine/king.js"></script>
+<script src="store.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

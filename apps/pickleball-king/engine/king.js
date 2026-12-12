@@ -9,8 +9,15 @@
  *  - 有排队轮空的人时：最低场负方下到场边排队，排队最久的一对补进最低场。
  *  - 每轮拆开搭档重新配对：把升降后同场地的两对拆开，交叉组成新的两队。
  *  - 只有一片场地且没有排队时：胜方与负方拆开重组，避免连续打同一对。
+ *
+ * 浏览器里用 <script src="../engine/king.js"></script> 引入后使用 window.King；
+ * Node 里用 require('./engine/king.js') 引入。两种方式共用同一份代码。
  */
-'use strict'
+;(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory()
+  else root.King = factory()
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict'
 
 var SCORE_MODE_WINNER = 'winner'
 var SCORE_MODE_POINTS = 'points'
@@ -537,27 +544,28 @@ function buildShareText (session) {
   return lines.join('\n')
 }
 
-module.exports = {
-  SCORE_MODE_WINNER: SCORE_MODE_WINNER,
-  SCORE_MODE_POINTS: SCORE_MODE_POINTS,
-  MAX_COURTS: MAX_COURTS,
-  MIN_PLAYERS: MIN_PLAYERS,
-  MAX_NAME_LENGTH: MAX_NAME_LENGTH,
-  createRng: createRng,
-  clamp: clamp,
-  normalizePlayers: normalizePlayers,
-  normalizeConfig: normalizeConfig,
-  validateSetup: validateSetup,
-  createSession: createSession,
-  nextAssignment: nextAssignment,
-  getCurrentAssignment: getCurrentAssignment,
-  validateResults: validateResults,
-  completeRound: completeRound,
-  undoLastRound: undoLastRound,
-  finishSession: finishSession,
-  computeStandings: computeStandings,
-  getRoundView: getRoundView,
-  getRoundsView: getRoundsView,
-  summarizeSession: summarizeSession,
-  buildShareText: buildShareText
-}
+  return {
+    SCORE_MODE_WINNER: SCORE_MODE_WINNER,
+    SCORE_MODE_POINTS: SCORE_MODE_POINTS,
+    MAX_COURTS: MAX_COURTS,
+    MIN_PLAYERS: MIN_PLAYERS,
+    MAX_NAME_LENGTH: MAX_NAME_LENGTH,
+    createRng: createRng,
+    clamp: clamp,
+    normalizePlayers: normalizePlayers,
+    normalizeConfig: normalizeConfig,
+    validateSetup: validateSetup,
+    createSession: createSession,
+    nextAssignment: nextAssignment,
+    getCurrentAssignment: getCurrentAssignment,
+    validateResults: validateResults,
+    completeRound: completeRound,
+    undoLastRound: undoLastRound,
+    finishSession: finishSession,
+    computeStandings: computeStandings,
+    getRoundView: getRoundView,
+    getRoundsView: getRoundsView,
+    summarizeSession: summarizeSession,
+    buildShareText: buildShareText
+  }
+})

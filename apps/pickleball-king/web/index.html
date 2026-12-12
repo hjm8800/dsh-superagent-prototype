@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>匹克球国王 · 开一场</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="hero">
+    <div class="hero__glow"></div>
+    <div class="hero__kicker">KING OF THE COURT</div>
+    <h1 class="hero__title">今晚，谁当国王？</h1>
+    <p class="hero__sub">升降场 · 每轮换搭档 · 胜者登顶</p>
+    <div class="hero__meta">
+      <div class="hero__meta-item"><span class="hero__num" id="metaPlayers">0</span><span class="hero__label">球员</span></div>
+      <div class="hero__line"></div>
+      <div class="hero__meta-item"><span class="hero__num" id="metaCourts">1</span><span class="hero__label">场地</span></div>
+      <div class="hero__line"></div>
+      <div class="hero__meta-item"><span class="hero__num" id="metaRest">0</span><span class="hero__label">轮空/轮</span></div>
+    </div>
+    <div class="hero__ball" id="heroBall" aria-hidden="true"></div>
+    <div class="hero__date" id="todayLabel"></div>
+  </header>
+
+  <main class="body">
+    <section class="resume" id="resumeCard" hidden>
+      <div class="resume__icon">▶</div>
+      <div class="resume__main">
+        <div class="resume__title">上一场还没打完</div>
+        <div class="resume__sub" id="resumeSub"></div>
+      </div>
+      <div class="resume__arrow">›</div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">本场球员</h2>
+        <span class="badge" id="playersBadge">0 人</span>
+      </div>
+      <div class="chips" id="playerChips"></div>
+      <p class="empty-note" id="playersEmpty">添加至少 4 位球友。国王赛按双打配对，每轮胜方升场、负方降场。</p>
+      <form class="add-row" id="addForm">
+        <input id="nameInput" type="text" maxlength="12" autocomplete="off" placeholder="输入球友名字，如「阿强」">
+        <button type="submit" id="addBtn">添加</button>
+      </form>
+      <div class="quick-row">
+        <button class="link" id="loadRosterBtn" type="button" hidden>载入上次名单</button>
+        <button class="link link--danger" id="clearPlayersBtn" type="button" hidden>清空</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">场地与赛制</h2>
+        <span class="tag">2 人一队</span>
+      </div>
+      <div class="setting">
+        <div class="setting__label">
+          <span class="setting__name">场地数量</span>
+          <span class="setting__note">每片场地 4 人同时打</span>
+        </div>
+        <div class="stepper">
+          <button type="button" id="courtsMinus" aria-label="减少场地">−</button>
+          <span class="stepper__value" id="courtsValue">2</span>
+          <button type="button" id="courtsPlus" aria-label="增加场地">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting__label">
+          <span class="setting__name">计分方式</span>
+          <span class="setting__note">只记胜负更快，记比分可算净胜分</span>
+        </div>
+        <div class="segmented" id="scoreMode">
+          <button type="button" data-mode="winner">只记胜负</button>
+          <button type="button" data-mode="points">记比分</button>
+        </div>
+      </div>
+      <div class="setting" id="targetRow" hidden>
+        <div class="setting__label"><span class="setting__name">每局目标分</span></div>
+        <div class="score-options" id="targetOptions">
+          <button type="button" data-score="11">11</button>
+          <button type="button" data-score="15">15</button>
+          <button type="button" data-score="21">21</button>
+        </div>
+      </div>
+      <div class="hint-line" id="settingHint"></div>
+    </section>
+
+    <section class="card" id="archiveCard" hidden>
+      <div class="card__head">
+        <h2 class="card__title">历史场次</h2>
+        <span class="muted" id="archiveCount"></span>
+      </div>
+      <div id="archiveList"></div>
+    </section>
+
+    <nav class="foot-links">
+      <a href="rules.html">玩法规则</a>
+      <span>·</span>
+      <a href="rank.html">战绩排名</a>
+    </nav>
+    <div class="bottom-space"></div>
+  </main>
+
+  <div class="fixed-bar">
+    <button class="primary-btn" id="startBtn" type="button">开始国王赛</button>
+  </div>
+</div>
+
+<script src="../engine/king.js"></script>
+<script src="store.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const king = require('../miniprogram/utils/king.js')
+const king = require('../engine/king.js')
 
 function players (n) {
   const list = []

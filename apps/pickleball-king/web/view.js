@@ -1,6 +1,7 @@
-'use strict'
+;(function (root) {
+  'use strict'
 
-/** 头像颜色：与深绿 / 暖黄主色调搭配的一组低饱和色。 */
+  /** 头像颜色：与深绿 / 暖黄主色调搭配的一组低饱和色。 */
 const AVATAR_COLORS = [
   '#2E8B6E',
   '#3A78C2',
@@ -156,15 +157,16 @@ function decorateStandings (session, standings) {
   }))
 }
 
-module.exports = {
-  AVATAR_COLORS,
-  avatarFor,
-  initialOf,
-  formatDate,
-  formatTime,
-  buildPlayerLookup,
-  decorateAssignment,
-  buildLastRoundMap,
-  decorateRounds,
-  decorateStandings
-}
+  root.PKView = {
+    AVATAR_COLORS: AVATAR_COLORS,
+    avatarFor: avatarFor,
+    initialOf: initialOf,
+    formatDate: formatDate,
+    formatTime: formatTime,
+    buildPlayerLookup: buildPlayerLookup,
+    decorateAssignment: decorateAssignment,
+    buildLastRoundMap: buildLastRoundMap,
+    decorateRounds: decorateRounds,
+    decorateStandings: decorateStandings
+  }
+})(window)

@@ -1,33 +1,44 @@
-# 匹克球国王赛 · 微信小程序
+# 匹克球国王赛 · 网页版小程序
 
-个人自用的匹克球「国王赛」（King of the Court / 升降场）赛程工具。
+个人自用的匹克球「国王赛」（King of the Court / 升降场）赛程工具，**网页版，浏览器直接打开就能用**。
 
 开局录球员、选场地 → 每轮点选各场地胜方 → 自动升降场、拆对重组、轮空排队 → 实时胜场/胜率排名 → 打完生成战报，复制成文字直接发球友群。
 
-没有后端、不发网络请求、不用登录，数据只存在本机微信里。
+没有后端、不发网络请求、不用登录，数据只存在当前浏览器里。
 
 ## 截图
 
+点击「开始国王赛」前：录球员、选场地和赛制。
+
 | 首页 · 开一场 | 比赛进行中 |
 | --- | --- |
-| ![首页](docs/shots/home.png) | ![比赛](docs/shots/game.png) |
+| ![首页](../../docs/shots/pickleball-king/home.png) | ![比赛](../../docs/shots/pickleball-king/game.png) |
 
 | 录入本轮结果 | 战绩排名 |
 | --- | --- |
-| ![结果录入](docs/shots/result.png) | ![排名](docs/shots/rank.png) |
+| ![结果录入](../../docs/shots/pickleball-king/result.png) | ![排名](../../docs/shots/pickleball-king/rank.png) |
 
 | 本场战报（结束后） | 玩法规则 |
 | --- | --- |
-| ![战报](docs/shots/report.png) | ![规则](docs/shots/rules.png) |
+| ![战报](../../docs/shots/pickleball-king/report.png) | ![规则](../../docs/shots/pickleball-king/rules.png) |
 
-> 截图取自微信开发者工具（iPhone 模拟器、浅色主题）实际运行画面，数据为虚构演示数据。
+> 截图由 Edge（Chromium）按手机尺寸 430px 宽真实渲染，数据为虚构演示数据。
 
 ## 快速开始
 
-1. 打开「微信开发者工具」→ 导入项目 → 目录选择本目录 `apps/pickleball-king`。
-   - `project.config.json` 里 AppID 已填 `touristappid`（游客模式），不用注册也能在模拟器里跑。
-2. 想在自己的手机上看：把 `project.config.json` 的 `appid` 换成自己的小程序 AppID（个人主体可免费注册），点「预览」扫码即可；自用不必发布。
-3. 不需要 `npm install`：没有第三方依赖、没有后端、没有网络请求。
+**方式一：起一个本地静态服务（推荐）**
+
+```powershell
+cd apps/pickleball-king
+npm start
+# 浏览器打开 http://127.0.0.1:8770/web/index.html
+```
+
+**方式二：直接双击文件**
+
+直接双击 `web/index.html` 也能用（不需要安装依赖；数据存在浏览器 localStorage 里）。
+
+需要 Node.js 只用于跑本地静态服务和测试；正常使用不依赖 Node。
 
 ## 怎么玩
 
@@ -38,7 +49,7 @@
 5. **自动排下一轮**：胜方升一片场、负方降一片场；1 号场胜方守擂，最低场负方留下（有人排队时换排队最久的一对）；同场地的两对拆开交叉重组。
 6. **看排名 / 结束**：比赛页右上角「排名」看实时胜场、胜率、净胜分；「结束」生成本场战报，可复制成文字发群里。
 
-录错了点比赛页的「撤销」回退上一轮；比赛数据自动保存，中断后再打开可以继续。
+录错了点比赛页的「撤销」回退上一轮；比赛数据自动保存，关掉浏览器再打开可以继续。
 
 ## 赛制实现细节
 
@@ -48,48 +59,56 @@
 - 轮空：人数多于「4 × 场地数」时，多出来的球员按对排队；每轮最低场负方下场排队，排队最久的一对补位。人数必须保持偶数。
 - 只有 1 片场地且有人排队时（经典国王擂台）：胜方搭档保持不变守擂，排队最久的一对整对上场挑战；只有 4 人时胜方与负方拆开重赛，避免连续打同一对。
 - 计分：可只记胜负，也可记双方比分；排名顺序为 胜场 → 胜率 → 净胜分 → 轮空少者优先。轮空不算负。
-- 规则细节是按常见 King of the Court 玩法实现的；如果你们现场习惯不同（比如 1 号场胜方是否拆对、目标分是否强制），改 `miniprogram/utils/king.js` 即可，逻辑都是纯函数并有单元测试覆盖。
+- 规则细节按常见 King of the Court 玩法实现；如果现场习惯不同（比如 1 号场胜方是否拆对、目标分是否强制），改 `engine/king.js` 即可，逻辑都是纯函数并有单元测试覆盖。
+
+## 演示数据
+
+地址栏带 `?demo=home`、`?demo=game`、`?demo=result`、`?demo=rank`、`?demo=report` 会用内置演示数据填充页面（方便看效果/截图）。
+
+注意：演示模式会覆盖当前浏览器里的比赛数据，正常使用不要带 `?demo=` 参数。
 
 ## 项目结构
 
 ```
 apps/pickleball-king/
-├── project.config.json          # 微信开发者工具项目配置（appid=touristappid）
-├── package.json                 # 本地校验与测试脚本（无运行时依赖）
-├── miniprogram/
-│   ├── app.js / app.json / app.wxss
-│   ├── utils/king.js            # 赛制核心：编排、升降、轮空、排名（纯函数）
-│   ├── utils/store.js           # 本地存储：当前比赛、名单、历史场次、设置
-│   ├── utils/view.js            # 展示层数据组装（头像色、历史轮次、战报）
-│   └── pages/
-│       ├── home/                # 名单、场地、计分设置、历史场次
-│       ├── game/                # 当前轮对阵、轮空排队、录入结果、撤销、结束
-│       ├── rank/                # 领奖台、全部球员排名、对阵记录、复制战绩
-│       └── rules/               # 玩法规则说明
-├── scripts/validate.js          # 小程序静态校验（JSON / 页面文件 / WXML 事件绑定）
-└── tests/king.test.js           # 赛制单元测试（node:test，15 个用例）
+├── engine/king.js        # 赛制核心：编排、升降、轮空、排名（纯函数，浏览器/Node 共用）
+├── web/
+│   ├── index.html        # 首页：名单、场地、计分设置、历史场次
+│   ├── game.html         # 比赛页：当前轮对阵、轮空排队、录入结果、撤销、结束
+│   ├── rank.html         # 排名/战报页：领奖台、全部球员排名、对阵记录、复制战绩
+│   ├── rules.html        # 玩法规则
+│   ├── app.js            # 通用工具：提示、确认弹窗、复制战绩、演示数据
+│   ├── home.js / game.js / rank.js
+│   ├── store.js          # localStorage 封装
+│   ├── view.js           # 展示数据组装（头像色、历史轮次、排名行）
+│   └── style.css
+├── scripts/
+│   ├── serve.js          # 本地静态服务（node scripts/serve.js [port]）
+│   └── validate.js       # 静态校验（文件、HTML 引用、JS 语法、引擎加载）
+├── tests/king.test.js    # 赛制单元测试（node:test，15 个用例）
+└── README.md
 ```
 
-## 本地校验
+## 本地检查
 
-赛制逻辑不依赖微信环境，可以直接在 Node 里跑：
+赛制逻辑不依赖浏览器，可以直接在 Node 里跑：
 
 ```powershell
 cd apps/pickleball-king
 npm run check
 ```
 
-- `npm run validate`：检查所有 JSON 合法、`app.json` 页面文件齐全、WXML 里绑定的事件处理函数都存在。
+- `npm run validate`：检查文件齐全、HTML 引用都能解析、所有 JS 语法正确、引擎能在 Node 里加载。
 - `npm test`：15 个单元测试，覆盖首轮编排、多轮升降不重复、轮空队列轮换、单场地守擂、比分校验、撤销恢复、排名与战报。
-- 开发时还在微信开发者工具（iPhone 模拟器）里实际跑通并截图，见上方截图。
+- 开发时另外用 Edge（Chromium 158）+ CDP 在真实浏览器里跑了完整交互流程（13 项检查：添加球员、拦截非法开局、开局、录入结果、比分模式、撤销、结束生成战报），并逐页截图检查视觉。
 
 ## 数据与隐私
 
-所有数据都通过 `wx.setStorageSync` 存在本机：当前比赛（`pk_king_session_v1`）、球员名单（`pk_king_roster_v1`）、历史场次（`pk_king_archive_v1`，保留最近 10 场）、开局设置（`pk_king_settings_v1`）。没有云开发、没有后端接口，不会上传任何数据。
+所有数据都通过 `localStorage` 存在当前浏览器：当前比赛（`pk_king_session_v1`）、球员名单（`pk_king_roster_v1`）、历史场次（`pk_king_archive_v1`，保留最近 10 场）、开局设置（`pk_king_settings_v1`）。没有后端接口，不会上传任何数据。
 
 ## 已知限制
 
-- 人数需为偶数、至少 4 人；单场最多 24 人、4 片场地（可在 `utils/king.js` 和首页常量里调整）。
-- 同一台手机本地保存，换手机/清缓存后数据不同步。
-- 规则按常见 King of the Court 玩法实现，特殊玩法需要自行调整核心算法。
-- 只在微信开发者工具模拟器里验证过，未在真机长时间跑；用前请换成自己的 AppID。
+- 人数需为偶数、至少 4 人；单场最多 24 人、4 片场地（可在 `engine/king.js` 和 `web/home.js` 常量里调整）。
+- 同一台设备、同一个浏览器本地保存；换设备/换浏览器/清缓存后数据不同步，没有多人协作。
+- 只在 Chromium 内核（Edge）里做了手机尺寸验证，Safari / 微信内置浏览器未实测。
+- `?demo=` 演示模式会覆盖本地数据，仅用于看效果。
