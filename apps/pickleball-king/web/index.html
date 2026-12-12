@@ -59,13 +59,33 @@
       <div class="setting">
         <div class="setting__label">
           <span class="setting__name">场地数量</span>
-          <span class="setting__note">每片场地 4 人同时打</span>
+          <span class="setting__note">1–4 片自由选；人不够会在开局时提示</span>
         </div>
         <div class="stepper">
           <button type="button" id="courtsMinus" aria-label="减少场地">−</button>
           <span class="stepper__value" id="courtsValue">2</span>
           <button type="button" id="courtsPlus" aria-label="增加场地">+</button>
         </div>
+      </div>
+      <div class="setting setting--block">
+        <div class="setting__label">
+          <span class="setting__name">比赛赛制</span>
+          <span class="setting__note" id="modeNote">胜方升场、负方降场，每轮拆对重组</span>
+        </div>
+      </div>
+      <div class="mode-options" id="modeOptions">
+        <button type="button" data-mode="classic">
+          <strong>经典升降</strong>
+          <span>胜方升一片场、负方降一片场，每轮拆对重组</span>
+        </button>
+        <button type="button" data-mode="king">
+          <strong>国王模式</strong>
+          <span>1 号场擂主固定搭档守擂，2 号场胜方整对挑战，其余场拆对</span>
+        </button>
+        <button type="button" data-mode="ladder">
+          <strong>擂台模式</strong>
+          <span>赢方升场、输方进候选池排队；1 号场擂主固定搭档，候补池补位</span>
+        </button>
       </div>
       <div class="setting">
         <div class="setting__label">

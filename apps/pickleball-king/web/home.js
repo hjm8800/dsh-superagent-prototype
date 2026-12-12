@@ -18,9 +18,20 @@
     'left:50px;top:28px'
   ]
 
+  var MODE_LABELS = {
+    classic: '经典升降',
+    king: '国王模式',
+    ladder: '擂台模式'
+  }
+  var MODE_NOTES = {
+    classic: '胜方升场、负方降场，每轮拆对重组',
+    king: '1 号场擂主固定搭档守擂，2 号场胜方整对挑战，其余场拆对',
+    ladder: '赢方升场、输方进候选池排队；1 号场擂主固定搭档，候补池补位'
+  }
   var state = {
     players: [],
     courts: 2,
+    mode: 'classic',
     scoreMode: 'winner',
     targetScore: 11
   }
@@ -30,8 +41,8 @@
     return document.getElementById(id)
   }
 
-  function maxCourts() {
-    return Math.min(MAX_COURTS, Math.max(1, Math.floor(state.players.length / 4)))
+  function fitCourts(playerCount) {
+    return Math.min(MAX_COURTS, Math.max(1, Math.floor(playerCount / 4)))
   }
 
   function renderMeta() {
@@ -42,7 +53,7 @@
     $('playersBadge').textContent = state.players.length + ' 人'
     $('courtsValue').textContent = state.courts
     $('courtsMinus').disabled = state.courts <= 1
-    $('courtsPlus').disabled = state.courts >= maxCourts()
+    $('courtsPlus').disabled = state.courts >= MAX_COURTS
   }
 
   function renderPlayers() {
@@ -63,17 +74,22 @@
   }
 
   function hintText() {
-    var rest = Math.max(0, state.players.length - state.courts * 4)
+    var playing = state.courts * 4
+    var rest = state.players.length - playing
     if (state.players.length < 4) {
       return '国王赛每片场地 4 人、双打配对，先凑齐 4 位球友'
     }
+    if (state.players.length < playing) {
+      return '人不够：' + state.courts + ' 片场需要 ' + playing + ' 人，当前只有 ' +
+        state.players.length + ' 人；可以先减少场地或继续加人'
+    }
     if (state.players.length % 2 === 1) {
-      return '当前 ' + state.players.length + ' 人为奇数：再添加 1 人或删掉 1 人才能开赛'
+      return '开局人数需为偶数：再添加 1 人或删掉 1 人（开赛后可以中途加人/减人）'
     }
     if (rest > 0) {
-      return state.courts * 4 + ' 人上场，' + rest + ' 人排队轮空；每轮由最低场负方和排队最久的一对互换'
+      return playing + ' 人上场，' + rest + ' 人排队轮空；每轮由最低场负方和排队最久的人互换'
     }
-    return '人数刚好：' + state.courts * 4 + ' 人全部上场，没有人轮空'
+    return '人数刚好：' + playing + ' 人全部上场，没有人轮空'
   }
 
   function renderSettings() {
@@ -81,6 +97,10 @@
     PK.$$('#scoreMode button').forEach(function (button) {
       button.classList.toggle('is-active', button.getAttribute('data-mode') === state.scoreMode)
     })
+    PK.$$('#modeOptions button').forEach(function (button) {
+      button.classList.toggle('is-active', button.getAttribute('data-mode') === state.mode)
+    })
+    $('modeNote').textContent = MODE_NOTES[state.mode] || MODE_NOTES.classic
     $('targetRow').hidden = state.scoreMode !== 'points'
     PK.$$('#targetOptions button').forEach(function (button) {
       button.classList.toggle('is-active', Number(button.getAttribute('data-score')) === state.targetScore)
@@ -131,19 +151,11 @@
 
   function pushPlayer(name) {
     state.players.push(name)
-    if (state.players.length > state.courts * 4) {
-      var auto = Math.min(MAX_COURTS, Math.floor(state.players.length / 4))
-      if (auto > state.courts) state.courts = auto
-    }
-    state.courts = Math.min(state.courts, maxCourts())
-    if (state.courts < 1) state.courts = 1
     renderAll()
   }
 
   function removePlayer(name) {
     state.players = state.players.filter(function (item) { return item !== name })
-    state.courts = Math.min(state.courts, maxCourts())
-    if (state.courts < 1) state.courts = 1
     renderAll()
   }
 
@@ -170,7 +182,12 @@
 
   function startGame() {
     var names = state.players.slice()
-    var config = { courts: state.courts, scoreMode: state.scoreMode, targetScore: state.targetScore }
+    var config = {
+      courts: state.courts,
+      mode: state.mode,
+      scoreMode: state.scoreMode,
+      targetScore: state.targetScore
+    }
     var check = King.validateSetup(names, config)
     if (!check.ok) {
       PK.confirm({
@@ -218,14 +235,13 @@
   function init() {
     PK.applyDemo(PK.param('demo'))
     var settings = Store.loadSettings()
-    state.courts = settings.courts
+    state.courts = Math.min(MAX_COURTS, Math.max(1, Number(settings.courts) || 2))
+    state.mode = settings.mode || 'classic'
     state.scoreMode = settings.scoreMode
     state.targetScore = settings.targetScore
 
     lastRoster = Store.loadRoster()
     state.players = lastRoster.slice(0, MAX_PLAYERS)
-    state.courts = Math.min(state.courts, maxCourts())
-    if (state.courts < 1) state.courts = 1
 
     $('todayLabel').textContent = View.formatDate(Date.now()) + ' ' + WEEKDAYS[new Date().getDay()]
     initBall()
@@ -244,7 +260,7 @@
     $('loadRosterBtn').addEventListener('click', function () {
       if (!lastRoster.length) return
       state.players = lastRoster.slice(0, MAX_PLAYERS)
-      state.courts = Math.min(Math.max(1, Math.floor(state.players.length / 4)), MAX_COURTS)
+      state.courts = fitCourts(state.players.length)
       renderAll()
       PK.toast('已载入上次名单')
     })
@@ -268,10 +284,7 @@
       renderSettings()
     })
     $('courtsPlus').addEventListener('click', function () {
-      if (state.courts >= maxCourts()) {
-        PK.toast('人不够，最多 ' + maxCourts() + ' 片场')
-        return
-      }
+      if (state.courts >= MAX_COURTS) return
       state.courts += 1
       renderSettings()
     })
@@ -279,6 +292,12 @@
       var mode = event.target.getAttribute('data-mode')
       if (!mode) return
       state.scoreMode = mode
+      renderSettings()
+    })
+    $('modeOptions').addEventListener('click', function (event) {
+      var button = event.target.closest('button[data-mode]')
+      if (!button) return
+      state.mode = button.getAttribute('data-mode')
       renderSettings()
     })
     $('targetOptions').addEventListener('click', function (event) {

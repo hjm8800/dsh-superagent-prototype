@@ -22,14 +22,21 @@
     return PK.escape(text)
   }
 
-  function courtRule(courtNumber, courtCount, hasRest) {
+  function courtRule(courtNumber, courtCount, hasRest, mode) {
     if (courtNumber === 1) {
-      if (courtCount > 1) return '胜者留场，迎战 2 号场的胜方'
-      if (hasRest) return '胜者守擂，排队最久的一对上来挑战'
+      if (courtCount > 1) {
+        if (mode === 'classic') return '国王场：胜者留场，与 2 号场胜方拆对重组'
+        return '国王场：擂主固定搭档守擂，2 号场胜方整对挑战'
+      }
+      if (hasRest) return '胜者守擂，排队最久的人上来挑战'
       return '胜者留场，与负方拆对重赛'
     }
+    if (mode === 'ladder') {
+      if (courtNumber === courtCount) return '最低场：负方进候选池，由候补池最前面的人补位'
+      return '胜方升场 · 负方进候选池排队'
+    }
     if (courtNumber === courtCount) {
-      return hasRest ? '负方下场轮空，排队最久的一对补位' : '负方留场，与上方下来的负方拆对重赛'
+      return hasRest ? '负方下场轮空，排队最久的人补位' : '负方留场，与上方下来的负方拆对重赛'
     }
     return '胜方升场 · 负方降场'
   }
@@ -43,6 +50,7 @@
 
   function renderCourts() {
     var courtCount = session.config.courts
+    var mode = session.config.mode || 'classic'
     var hasRest = (roundView.restPlayers || []).length > 0
     $('courts').innerHTML = roundView.courts.map(function (court) {
       var last = lastRoundMap[court.court]
@@ -65,7 +73,7 @@
         '<div class="court__vs">VS</div>' +
         '<div class="team team--b"><div class="team__label">B 队</div><div class="team__players">' + teamB + '</div></div>' +
         '</div>' +
-        '<div class="court__rule">' + esc(courtRule(court.court, courtCount, hasRest)) + '</div>' +
+        '<div class="court__rule">' + esc(courtRule(court.court, courtCount, hasRest, mode)) + '</div>' +
         (last ? '<div class="court__last">上轮本站：' + esc(last.winnerNames) + ' 胜' + esc(last.scoreText) + '</div>' : '') +
         '</article>'
     }).join('')
@@ -74,11 +82,16 @@
   function renderRest() {
     var players = roundView.restPlayers || []
     var card = $('restCard')
+    var mode = session.config.mode || 'classic'
     if (!players.length) {
       card.hidden = true
       return
     }
     card.hidden = false
+    $('restHead').textContent = mode === 'ladder' ? '💤 候补池排队' : '💤 本轮轮空排队'
+    $('restNote').textContent = mode === 'ladder'
+      ? '下一轮由候补池最前面的人补进最低场'
+      : '下一轮由排队最久的人补上最低场'
     $('restPlayers').innerHTML = players.map(function (player) {
       return '<span class="rest__player">' +
         '<span class="avatar avatar--sm" style="background:' + player.color + '">' + esc(player.initial) + '</span>' +
@@ -102,8 +115,11 @@
     $('roundNumber').textContent = roundNumber
     var playing = session.config.courts * 4
     var rest = (roundView.restPlayers || []).length
-    $('roundMeta').textContent = playing + ' 人上场 · ' + session.config.courts + ' 片场 · 已打 ' +
-      session.rounds.length + ' 轮' + (rest ? ' · ' + rest + ' 人轮空' : '')
+    var left = (session.leftPlayers || []).length
+    $('roundMeta').textContent = View.modeLabel(session.config.mode) + ' · ' + playing + ' 人上场 · ' +
+      session.config.courts + ' 片场 · 已打 ' + session.rounds.length + ' 轮' +
+      (rest ? ' · ' + rest + ' 人轮空' : '') +
+      (left ? ' · ' + left + ' 人已离场' : '')
     $('undoBtn').disabled = session.rounds.length === 0
     renderRest()
     renderCourts()
@@ -284,6 +300,143 @@
     })
   }
 
+  var rosterOpen = false
+
+  function rosterRowHtml(player, tag, lookup) {
+    var meta = lookup[player.id] || { color: '#2E8B6E' }
+    return '<div class="roster-row">' +
+      '<div class="roster-row__main">' +
+      '<span class="avatar avatar--sm" style="background:' + meta.color + '">' + esc(View.initialOf(player.name)) + '</span>' +
+      '<span class="roster-row__name">' + esc(player.name) + '</span>' +
+      '<span class="roster-row__tag">' + esc(tag) + '</span>' +
+      '</div>' +
+      '<button class="roster-row__remove" type="button" data-id="' + player.id + '">离场</button>' +
+      '</div>'
+  }
+
+  function renderRoster() {
+    var current = Store.loadSession()
+    if (!current) return
+    var assignment = King.getCurrentAssignment(current)
+    var lookup = View.buildPlayerLookup(current)
+    var byId = {}
+    current.players.forEach(function (player) { byId[player.id] = player })
+
+    function row(playerId, tag) {
+      var player = byId[playerId]
+      return player ? rosterRowHtml(player, tag, lookup) : ''
+    }
+
+    var courtsHtml = assignment.courts.map(function (court) {
+      var rows = court.teamA.concat(court.teamB).map(function (playerId) {
+        return row(playerId, court.court + ' 号场')
+      }).join('')
+      return '<div class="roster-group"><div class="roster-group__title">' + court.court + ' 号场</div>' + rows + '</div>'
+    }).join('')
+
+    var restHtml = assignment.restQueue.length
+      ? '<div class="roster-group"><div class="roster-group__title">轮空 / 候补</div>' +
+        assignment.restQueue.map(function (playerId) { return row(playerId, '排队中') }).join('') + '</div>'
+      : ''
+
+    var leftHtml = (current.leftPlayers || []).length
+      ? '<div class="roster-group"><div class="roster-group__title">已离场</div>' +
+        current.leftPlayers.map(function (player) {
+          return '<div class="roster-row"><div class="roster-row__main">' +
+            '<span class="avatar avatar--sm" style="background:#b8c0b9">' + esc(View.initialOf(player.name)) + '</span>' +
+            '<span class="roster-row__name">' + esc(player.name) + '</span>' +
+            '<span class="roster-row__tag">已离场</span></div></div>'
+        }).join('') + '</div>'
+      : ''
+
+    $('rosterBody').innerHTML = courtsHtml + restHtml + leftHtml +
+      '<p class="roster-note">开局时的球员固定，比赛中途可在下面加人；加的人会排到队尾，下一轮上场。</p>'
+    $('rosterSub').textContent = current.players.length + ' 人 · ' + current.config.courts + ' 片场 · ' +
+      View.modeLabel(current.config.mode) + ((current.leftPlayers || []).length ? ' · ' + current.leftPlayers.length + ' 人已离场' : '')
+  }
+
+  function openRoster() {
+    renderRoster()
+    var mask = $('rosterMask')
+    var sheet = $('rosterSheet')
+    mask.hidden = false
+    sheet.hidden = false
+    requestAnimationFrame(function () {
+      mask.classList.add('sheet-mask--show')
+      sheet.classList.add('sheet--show')
+    })
+    rosterOpen = true
+  }
+
+  function closeRoster() {
+    var mask = $('rosterMask')
+    var sheet = $('rosterSheet')
+    mask.classList.remove('sheet-mask--show')
+    sheet.classList.remove('sheet--show')
+    rosterOpen = false
+    window.setTimeout(function () {
+      if (!rosterOpen) {
+        mask.hidden = true
+        sheet.hidden = true
+      }
+    }, 220)
+  }
+
+  function addRosterPlayer() {
+    var current = Store.loadSession()
+    if (!current) return
+    var input = $('rosterInput')
+    var name = input.value.trim()
+    if (!name) {
+      PK.toast('先输入球友名字')
+      return
+    }
+    try {
+      var updated = King.applyRosterChange(current, { kind: 'add', name: name })
+      Store.saveSession(updated)
+      input.value = ''
+      render()
+      renderRoster()
+      PK.toast('「' + name + '」已加入，排到轮空队尾')
+    } catch (error) {
+      PK.confirm({
+        title: '加不了',
+        message: (error.validation && error.validation.join('\n')) || error.message || '加人失败',
+        confirmText: '知道了',
+        cancelText: null
+      })
+    }
+  }
+
+  function removeRosterPlayer(playerId) {
+    var current = Store.loadSession()
+    if (!current) return
+    var player = current.players.filter(function (item) { return item.id === playerId })[0]
+    if (!player) return
+    PK.confirm({
+      title: '让「' + player.name + '」离场？',
+      message: '如果本轮在场上，会由轮空队列里排队最久的人补位。',
+      confirmText: '离场',
+      cancelText: '取消'
+    }).then(function (ok) {
+      if (!ok) return
+      try {
+        var updated = King.applyRosterChange(Store.loadSession(), { kind: 'remove', playerId: playerId })
+        Store.saveSession(updated)
+        render()
+        renderRoster()
+        PK.toast(player.name + ' 已离场')
+      } catch (error) {
+        PK.confirm({
+          title: '现在不能离场',
+          message: (error.validation && error.validation.join('\n')) || error.message || '离场失败',
+          confirmText: '知道了',
+          cancelText: null
+        })
+      }
+    })
+  }
+
   function bindEvents() {
     $('resultBtn').addEventListener('click', openSheet)
     $('sheetClose').addEventListener('click', closeSheet)
@@ -294,6 +447,21 @@
       PK.go('rank.html')
     })
     $('finishBtn').addEventListener('click', finishGame)
+    $('rosterBtn').addEventListener('click', openRoster)
+    $('rosterClose').addEventListener('click', closeRoster)
+    $('rosterMask').addEventListener('click', closeRoster)
+    $('rosterAddBtn').addEventListener('click', addRosterPlayer)
+    $('rosterInput').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        addRosterPlayer()
+      }
+    })
+    $('rosterBody').addEventListener('click', function (event) {
+      var button = event.target.closest('.roster-row__remove')
+      if (!button) return
+      removeRosterPlayer(button.getAttribute('data-id'))
+    })
     $('sheetBody').addEventListener('click', function (event) {
       var row = event.target.closest('.result__team')
       if (!row) return

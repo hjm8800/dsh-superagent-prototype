@@ -37,13 +37,24 @@ function formatTime (timestamp) {
   return hh + ':' + mm
 }
 
-/** 建立 球员 id → { color, index } 的映射，页面展示用。 */
+/** 建立 球员 id → { color, index } 的映射，页面展示用（含中途离场球员）。 */
 function buildPlayerLookup (session) {
   const lookup = {}
-  session.players.forEach((player, index) => {
+  const players = (session.players || []).concat(session.leftPlayers || [])
+  players.forEach((player, index) => {
     lookup[player.id] = { color: avatarFor(index), index: index }
   })
   return lookup
+}
+
+function allPlayers (session) {
+  return (session.players || []).concat(session.leftPlayers || [])
+}
+
+function modeLabel (mode) {
+  if (mode === 'king') return '国王模式'
+  if (mode === 'ladder') return '擂台模式'
+  return '经典升降'
 }
 
 function decoratePlayer (player, lookup) {
@@ -61,8 +72,9 @@ function decorateAssignment (session, assignment) {
   if (!session || !assignment) return null
   const lookup = buildPlayerLookup(session)
   const nameMap = {}
-  session.players.forEach((player) => { nameMap[player.id] = player.name })
+  allPlayers(session).forEach((player) => { nameMap[player.id] = player.name })
   const toPlayer = (id) => decoratePlayer({ id: id, name: nameMap[id] || '?' }, lookup)
+  const restPlayers = (assignment.restQueue || []).map(toPlayer)
 
   return {
     courts: assignment.courts.map((court) => ({
@@ -71,8 +83,8 @@ function decorateAssignment (session, assignment) {
       teamA: court.teamA.map(toPlayer),
       teamB: court.teamB.map(toPlayer)
     })),
-    restQueue: assignment.restQueue.map((pair) => pair.map(toPlayer)),
-    restPlayers: assignment.restQueue.reduce((list, pair) => list.concat(pair.map(toPlayer)), [])
+    restQueue: restPlayers,
+    restPlayers: restPlayers
   }
 }
 
@@ -84,7 +96,7 @@ function buildLastRoundMap (session) {
   const byCourt = {}
   round.results.forEach((result) => { byCourt[result.court] = result })
   const nameMap = {}
-  session.players.forEach((player) => { nameMap[player.id] = player.name })
+  allPlayers(session).forEach((player) => { nameMap[player.id] = player.name })
 
   round.assignment.courts.forEach((court) => {
     const result = byCourt[court.court]
@@ -109,7 +121,7 @@ function buildLastRoundMap (session) {
 function decorateRounds (session) {
   if (!session) return []
   const nameMap = {}
-  session.players.forEach((player) => { nameMap[player.id] = player.name })
+  allPlayers(session).forEach((player) => { nameMap[player.id] = player.name })
   const pointsMode = session.config.scoreMode === 'points'
 
   return session.rounds.map((round) => {
@@ -135,9 +147,9 @@ function decorateRounds (session) {
           scoreText: scoreText
         }
       }),
-      restingText: round.assignment.restQueue.reduce(function (list, pair) {
-        return list.concat(pair.map(function (id) { return nameMap[id] || '?' }))
-      }, []).join(' / ')
+      restingText: (round.assignment.restQueue || []).map(function (id) {
+        return nameMap[id] || '?'
+      }).join(' / ')
     }
   })
 }
@@ -146,6 +158,7 @@ function decorateRounds (session) {
 function decorateStandings (session, standings) {
   const lookup = buildPlayerLookup(session)
   const pointsMode = session.config.scoreMode === 'points'
+  const ladderMode = session.config.mode === 'ladder'
   return standings.map((stat) => Object.assign({}, stat, {
     initial: initialOf(stat.name),
     color: (lookup[stat.id] || {}).color || avatarFor(0),
@@ -153,6 +166,9 @@ function decorateStandings (session, standings) {
     recordText: '胜 ' + stat.wins + ' · 负 ' + stat.losses,
     diffText: stat.diff > 0 ? '+' + stat.diff : String(stat.diff),
     diffLabel: pointsMode ? '净胜分' : '',
+    pointsText: stat.points,
+    kingWinsText: stat.kingWins,
+    showPoints: ladderMode,
     courtText: stat.bestCourt ? stat.bestCourt + ' 号场' : '—'
   }))
 }
@@ -163,6 +179,8 @@ function decorateStandings (session, standings) {
     initialOf: initialOf,
     formatDate: formatDate,
     formatTime: formatTime,
+    allPlayers: allPlayers,
+    modeLabel: modeLabel,
     buildPlayerLookup: buildPlayerLookup,
     decorateAssignment: decorateAssignment,
     buildLastRoundMap: buildLastRoundMap,

@@ -48,10 +48,13 @@
 
   function renderHeader(standings, rounds) {
     var stamp = session.endedAt || session.updatedAt || session.createdAt
+    var leftCount = (session.leftPlayers || []).length
     $('rankKicker').textContent = isLive ? 'LIVE STANDINGS' : 'MATCH REPORT'
     $('rankTitle').textContent = isLive ? '当前排名' : '本场战报'
-    $('rankMeta').textContent = rounds.length + ' 轮 · ' + session.players.length + ' 人 · ' +
-      session.config.courts + ' 片场 · ' + View.formatDate(stamp) + ' ' + View.formatTime(stamp)
+    $('rankMeta').textContent = View.modeLabel(session.config.mode) + ' · ' + rounds.length + ' 轮 · ' +
+      session.players.length + ' 人 · ' + session.config.courts + ' 片场' +
+      (leftCount ? ' · ' + leftCount + ' 人中途离场' : '') +
+      ' · ' + View.formatDate(stamp) + ' ' + View.formatTime(stamp)
     if (rounds.length && standings.length) {
       $('championBar').hidden = false
       $('championName').textContent = standings[0].name
@@ -79,28 +82,32 @@
         '<div class="podium__medal">' + MEDALS[slot.place] + '</div>' +
         '<span class="avatar avatar--lg podium__avatar" style="background:' + stat.color + '">' + esc(stat.initial) + '</span>' +
         '<div class="podium__name">' + esc(stat.name) + '</div>' +
-        '<div class="podium__record">' + stat.wins + ' 胜</div>' +
-        '<div class="podium__rate">胜率 ' + stat.winRateText + '</div>' +
+        '<div class="podium__record">' + (stat.showPoints ? stat.pointsText + ' 分' : stat.wins + ' 胜') + '</div>' +
+        '<div class="podium__rate">' + (stat.showPoints ? '胜 ' + stat.wins + ' · 胜率 ' + stat.winRateText : '胜率 ' + stat.winRateText) + '</div>' +
         '</div>'
     }).join('')
   }
 
   function renderStandings(standings) {
     var pointsMode = session.config.scoreMode === King.SCORE_MODE_POINTS
-    $('standingsCount').textContent = standings.length + ' 人 · 按胜场排序'
+    var ladderMode = session.config.mode === King.GAME_MODE_LADDER
+    $('standingsCount').textContent = standings.length + ' 人 · ' + (ladderMode ? '按积分排序' : '按胜场排序')
     $('standings').innerHTML = standings.map(function (stat) {
       var pills = ''
       if (stat.streak >= 2) pills += '<span class="pill pill--streak">连胜 ' + stat.streak + '</span>'
       if (stat.restRounds) pills += '<span class="pill">轮空 ' + stat.restRounds + '</span>'
+      if (ladderMode && stat.kingWins) pills += '<span class="pill">擂主战胜 ' + stat.kingWins + '</span>'
       var sub = stat.recordText + (pointsMode ? ' · 净胜 ' + stat.diffText : '') + ' · 最高 ' + stat.bestCourt + ' 号场'
+      var right = ladderMode
+        ? '<div class="rank-row__rate"><span class="rank-row__rate-num">' + stat.pointsText + '</span><span class="rank-row__rate-label">积分</span></div>'
+        : '<div class="rank-row__rate"><span class="rank-row__rate-num">' + stat.winRateText + '</span><span class="rank-row__rate-label">胜率</span></div>'
       return '<div class="rank-row">' +
         '<div class="rank-row__no' + (stat.rank <= 3 ? ' rank-row__no--top' : '') + '">' + stat.rank + '</div>' +
         '<span class="avatar avatar--sm" style="background:' + stat.color + '">' + esc(stat.initial) + '</span>' +
         '<div class="rank-row__main">' +
         '<div class="rank-row__line"><span class="rank-row__name">' + esc(stat.name) + '</span>' + pills + '</div>' +
         '<div class="rank-row__sub">' + esc(sub) + '</div>' +
-        '</div>' +
-        '<div class="rank-row__rate"><span class="rank-row__rate-num">' + stat.winRateText + '</span><span class="rank-row__rate-label">胜率</span></div>' +
+        '</div>' + right +
         '</div>'
     }).join('')
   }

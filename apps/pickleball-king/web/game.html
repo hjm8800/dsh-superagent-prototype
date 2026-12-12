@@ -16,6 +16,7 @@
         <span class="round-head__num" id="roundNumber">1</span>
       </div>
       <div class="round-head__tools">
+        <button class="tool-btn" id="rosterBtn" type="button">人员</button>
         <button class="tool-btn" id="undoBtn" type="button">撤销</button>
         <button class="tool-btn" id="rankBtn" type="button">排名</button>
         <button class="tool-btn" id="finishBtn" type="button">结束</button>
@@ -26,9 +27,9 @@
 
   <main class="body">
     <div class="rest" id="restCard" hidden>
-      <div class="rest__head">💤 本轮轮空排队</div>
+      <div class="rest__head" id="restHead">💤 本轮轮空排队</div>
       <div class="rest__players" id="restPlayers"></div>
-      <div class="rest__note">下一轮由排队最久的一对补上最低场</div>
+      <div class="rest__note" id="restNote">下一轮由排队最久的人补上最低场</div>
     </div>
 
     <div id="courts"></div>
@@ -54,6 +55,26 @@
     <div class="sheet__body" id="sheetBody"></div>
     <div class="sheet__footer">
       <button class="primary-btn" id="confirmResult" type="button">确认，生成下一轮</button>
+    </div>
+  </section>
+
+  <div class="sheet-mask" id="rosterMask" hidden></div>
+  <section class="sheet" id="rosterSheet" hidden aria-modal="true" role="dialog">
+    <div class="sheet__grab"></div>
+    <div class="sheet__head">
+      <div>
+        <div class="sheet__title">人员调整</div>
+        <div class="sheet__sub" id="rosterSub"></div>
+      </div>
+      <button class="sheet__close" id="rosterClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="sheet__body" id="rosterBody" style="max-height: 44vh; overflow-y: auto"></div>
+    <div class="sheet__footer">
+      <div class="roster-add">
+        <input id="rosterInput" type="text" maxlength="12" autocomplete="off" placeholder="中途加入的球友名字">
+        <button id="rosterAddBtn" type="button">加人</button>
+      </div>
+      <p class="roster-note">加的人排到轮空队尾，下一轮可以上场；离场球员若本轮在场上，会由排队最久的人补位。中途人数可以变成奇数，轮空队列里会有一人轮换休息。</p>
     </div>
   </section>
 </div>

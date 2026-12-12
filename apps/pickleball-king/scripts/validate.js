@@ -135,19 +135,19 @@ function checkEngine () {
   const king = require(path.join(ROOT, 'engine', 'king.js'))
   ;['createSession', 'getCurrentAssignment', 'completeRound', 'undoLastRound',
     'finishSession', 'computeStandings', 'validateSetup', 'buildShareText',
-    'summarizeSession', 'decorate'].forEach((name) => {
-    if (name === 'decorate') return
+    'summarizeSession', 'validateRosterChange', 'applyRosterChange'].forEach((name) => {
     if (typeof king[name] !== 'function') fail('引擎缺少函数: ' + name)
   })
   const check = king.validateSetup(['甲', '乙', '丙', '丁'], { courts: 1 })
   if (!check.ok) fail('引擎校验 4 人 1 场应通过：' + check.errors.join('; '))
   const session = king.createSession({
     players: ['甲', '乙', '丙', '丁', '戊', '己'],
-    config: { courts: 1, scoreMode: 'winner' },
+    config: { courts: 1, mode: 'classic', scoreMode: 'winner' },
     rng: king.createRng(1)
   })
   const assignment = king.getCurrentAssignment(session)
   if (!assignment || assignment.courts.length !== 1) fail('引擎首轮编排异常')
+  if (!Array.isArray(assignment.restQueue)) fail('引擎轮空队列应为数组')
 }
 
 function main () {

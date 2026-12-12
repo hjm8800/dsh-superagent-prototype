@@ -4,18 +4,31 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const king = require('../engine/king.js')
 
-function players (n) {
+function names (n) {
   const list = []
   for (let i = 1; i <= n; i++) list.push('球员' + i)
   return list
 }
 
+function makeSession (count, courts, options) {
+  const opts = options || {}
+  return king.createSession({
+    players: names(count).map((name, index) => ({ id: 'p' + (index + 1), name })),
+    config: {
+      courts,
+      mode: opts.mode || king.GAME_MODE_CLASSIC,
+      scoreMode: opts.scoreMode || king.SCORE_MODE_WINNER,
+      targetScore: 11
+    },
+    rng: king.createRng(7),
+    now: 1700000000000
+  })
+}
+
 function allIds (assignment) {
   const ids = []
-  assignment.courts.forEach((court) => {
-    ids.push(...court.teamA, ...court.teamB)
-  })
-  assignment.restQueue.forEach((pair) => ids.push(...pair))
+  assignment.courts.forEach((court) => ids.push(...court.teamA, ...court.teamB))
+  ids.push(...assignment.restQueue)
   return ids
 }
 
@@ -25,15 +38,6 @@ function playingIds (assignment) {
   return ids
 }
 
-function makeSession (count, courts, scoreMode) {
-  return king.createSession({
-    players: players(count).map((name, index) => ({ id: 'p' + (index + 1), name })),
-    config: { courts, scoreMode: scoreMode || king.SCORE_MODE_WINNER },
-    rng: king.createRng(7),
-    now: 1700000000000
-  })
-}
-
 function resultsFor (assignment, winnerByCourt) {
   return assignment.courts.map((court) => ({
     court: court.court,
@@ -41,35 +45,38 @@ function resultsFor (assignment, winnerByCourt) {
   }))
 }
 
+function addPlayer (session, name) {
+  return king.applyRosterChange(session, { kind: 'add', name }, 1700000000000 + session.rounds.length * 1000)
+}
+
+function completeRound (session, winner) {
+  const assignment = king.getCurrentAssignment(session)
+  return king.completeRound(session, resultsFor(assignment, winner || (() => 'A')))
+}
+
 test('validateSetup 接受合法组合', () => {
-  assert.equal(king.validateSetup(players(8), { courts: 2 }).ok, true)
-  assert.equal(king.validateSetup(players(10), { courts: 2 }).ok, true)
-  assert.equal(king.validateSetup(players(14), { courts: 3 }).ok, true)
-  assert.equal(king.validateSetup(players(4), { courts: 1 }).ok, true)
+  assert.equal(king.validateSetup(names(8), { courts: 2 }).ok, true)
+  assert.equal(king.validateSetup(names(10), { courts: 2 }).ok, true)
+  assert.equal(king.validateSetup(names(14), { courts: 3 }).ok, true)
+  assert.equal(king.validateSetup(names(4), { courts: 1 }).ok, true)
 })
 
-test('validateSetup 拒绝非法组合并给出中文提示', () => {
-  assert.match(king.validateSetup(players(3), { courts: 1 }).errors[0], /至少需要 4/)
-  assert.equal(king.validateSetup(players(9), { courts: 2 }).ok, false)
-  // 9 人 2 片场：轮空 1 人为奇数
-  const oddRest = king.validateSetup(players(9), { courts: 2 })
-  assert.equal(oddRest.ok, false)
-  assert.ok(oddRest.errors.some((message) => /轮空/.test(message)))
-  // 场地太多
-  const tooMany = king.validateSetup(players(6), { courts: 2 })
+test('validateSetup 拒绝开局人数不合法的组合', () => {
+  assert.match(king.validateSetup(names(3), { courts: 1 }).errors[0], /至少需要 4/)
+  assert.equal(king.validateSetup(names(9), { courts: 2 }).ok, false)
+  const tooMany = king.validateSetup(names(6), { courts: 2 })
   assert.equal(tooMany.ok, false)
   assert.ok(tooMany.errors.some((message) => /需要 8 人/.test(message)))
-  // 重复姓名
   const duplicate = king.validateSetup(['张三', '李四', '王五', '张三'], { courts: 1 })
   assert.equal(duplicate.ok, false)
   assert.ok(duplicate.errors.some((message) => /重复/.test(message)))
 })
 
-test('createSession 首轮全部球员各出现一次，轮空按对排队', () => {
+test('createSession 首轮全部球员各出现一次，轮空按单人排队', () => {
   const session = makeSession(12, 2)
   const assignment = king.getCurrentAssignment(session)
   assert.equal(assignment.courts.length, 2)
-  assert.equal(assignment.restQueue.length, 2)
+  assert.equal(assignment.restQueue.length, 4)
   const ids = allIds(assignment)
   assert.equal(ids.length, 12)
   assert.equal(new Set(ids).size, 12)
@@ -78,9 +85,7 @@ test('createSession 首轮全部球员各出现一次，轮空按对排队', () 
     assert.equal(court.teamA.length, 2)
     assert.equal(court.teamB.length, 2)
   })
-  session.players.forEach((player) => {
-    assert.ok(ids.includes(player.id), '球员 ' + player.name + ' 应在场内或排队')
-  })
+  session.players.forEach((player) => assert.ok(ids.includes(player.id)))
 })
 
 test('createSession 使用固定随机种子时分组可复现', () => {
@@ -89,78 +94,82 @@ test('createSession 使用固定随机种子时分组可复现', () => {
   assert.deepEqual(king.getCurrentAssignment(first), king.getCurrentAssignment(second))
 })
 
-test('两片场升降：1号场收留胜者、2号场收留败者，搭档拆开重配', () => {
+test('经典模式两片场：1 号场收留胜者、2 号场收留败者，搭档拆开重配', () => {
   const session = makeSession(8, 2)
   const assignment = king.getCurrentAssignment(session)
   const court1 = assignment.courts[0]
   const court2 = assignment.courts[1]
   const next = king.nextAssignment(assignment, resultsFor(assignment, () => 'A'), session.config, 2)
-
   const nextTop = next.courts[0]
   const nextBottom = next.courts[1]
-  // 1 号场：上轮两片场的胜方，两对都拆开交叉配对。
   const topIds = [...nextTop.teamA, ...nextTop.teamB].sort()
-  const expectedTop = [...court1.teamA, ...court2.teamA].sort()
-  assert.deepEqual(topIds, expectedTop)
+  assert.deepEqual(topIds, [...court1.teamA, ...court2.teamA].sort())
   nextTop.teamA.forEach((id) => assert.ok(court1.teamA.includes(id) || court2.teamA.includes(id)))
   assert.notDeepEqual(nextTop.teamA.slice().sort(), court1.teamA.slice().sort())
-
-  // 2 号场：上轮两片场的负方，同样拆开交叉配对。
   const bottomIds = [...nextBottom.teamA, ...nextBottom.teamB].sort()
-  const expectedBottom = [...court1.teamB, ...court2.teamB].sort()
-  assert.deepEqual(bottomIds, expectedBottom)
+  assert.deepEqual(bottomIds, [...court1.teamB, ...court2.teamB].sort())
 })
 
-test('多轮循环：每轮所有人都被安排一次，且升降后不重复', () => {
-  const session = makeSession(10, 2)
-  let current = session
-  let assignment = king.getCurrentAssignment(current)
-  for (let round = 1; round <= 12; round++) {
-    const ids = allIds(assignment)
-    assert.equal(ids.length, 10) // 人数固定
-    assert.equal(new Set(ids).size, 10)
-    assert.equal(assignment.courts.length, 2)
-    const result = resultsFor(assignment, (court) => (court === 1 ? 'A' : 'B'))
-    const beforeQueue = assignment.restQueue
-    current = king.completeRound(current, result)
-    const next = king.getCurrentAssignment(current)
-    if (beforeQueue.length) {
-      // 排队最久的一对下一轮一定上场（最低场补位）。
-      const waitingPair = beforeQueue[0].slice().sort()
-      const nextPlaying = playingIds(next)
-      waitingPair.forEach((id) => assert.ok(nextPlaying.includes(id), '排队球员应上场'))
-    }
-    assignment = next
-  }
-  assert.equal(current.rounds.length, 12)
-})
-
-test('十人两片场：每轮恰好一对轮空，轮空对次轮上场', () => {
+test('经典模式多轮循环：每轮所有人都被安排一次，轮空队列先进先出', () => {
   let session = makeSession(10, 2)
-  for (let round = 1; round <= 8; round++) {
+  for (let round = 1; round <= 12; round++) {
     const assignment = king.getCurrentAssignment(session)
-    assert.equal(assignment.restQueue.length, 1)
-    const restingPair = assignment.restQueue[0].slice().sort()
-    session = king.completeRound(session, resultsFor(assignment, () => 'A'))
-    if (round < 8) {
-      const playing = playingIds(king.getCurrentAssignment(session))
-      restingPair.forEach((id) => assert.ok(playing.includes(id)))
+    assert.equal(assignment.courts.length, 2)
+    const ids = allIds(assignment)
+    assert.equal(ids.length, 10)
+    assert.equal(new Set(ids).size, 10)
+    assert.equal(assignment.restQueue.length, 2)
+    const waiting = assignment.restQueue.slice()
+    session = king.completeRound(session, resultsFor(assignment, (court) => (court === 1 ? 'A' : 'B')))
+    if (round < 12) {
+      const nextPlaying = playingIds(king.getCurrentAssignment(session))
+      waiting.forEach((id) => assert.ok(nextPlaying.includes(id), '排队球员下一轮应上场'))
     }
   }
+  assert.equal(session.rounds.length, 12)
 })
 
-test('单场地有排队：胜方搭档不变守擂，排队最久的一对挑战', () => {
+test('中途加人后人数为奇数：每轮 9 人都被安排，轮空队列 1 人轮换', () => {
+  let session = addPlayer(makeSession(8, 2), '小明')
+  assert.equal(session.players.length, 9)
+  for (let round = 1; round <= 10; round++) {
+    const assignment = king.getCurrentAssignment(session)
+    const ids = allIds(assignment)
+    assert.equal(ids.length, 9)
+    assert.equal(new Set(ids).size, 9)
+    assert.equal(assignment.restQueue.length, 1)
+    session = completeRound(session, (court) => (court === 1 ? 'A' : 'B'))
+  }
+  assert.equal(session.rounds.length, 10)
+  const standings = king.computeStandings(session)
+  assert.equal(standings.length, 9)
+})
+
+test('单场地有排队：胜方搭档不变守擂，排队最久的两人挑战', () => {
   const session = makeSession(6, 1)
   const assignment = king.getCurrentAssignment(session)
-  const waiting = assignment.restQueue[0].slice()
+  const waiting = assignment.restQueue.slice(0, 2)
   const result = resultsFor(assignment, () => 'B')
   const next = king.nextAssignment(assignment, result, session.config, 2)
   const winnerPair = assignment.courts[0].teamB.slice()
   const loserPair = assignment.courts[0].teamA.slice()
-
   assert.deepEqual(next.courts[0].teamA.slice().sort(), winnerPair.slice().sort())
   assert.deepEqual(next.courts[0].teamB.slice().sort(), waiting.slice().sort())
-  assert.deepEqual(next.restQueue[next.restQueue.length - 1].slice().sort(), loserPair.slice().sort())
+  assert.deepEqual(next.restQueue.slice().sort(), loserPair.slice().sort())
+})
+
+test('单场地排队只剩 1 人：由负方 1 人临时补位，另 1 人排队', () => {
+  let session = addPlayer(makeSession(4, 1), '临时')
+  assert.equal(session.players.length, 5)
+  const assignment = king.getCurrentAssignment(session)
+  assert.equal(assignment.restQueue.length, 1)
+  const waiting = assignment.restQueue[0]
+  const result = resultsFor(assignment, () => 'A')
+  const next = king.nextAssignment(assignment, result, session.config, 2)
+  const challengers = next.courts[0].teamB
+  assert.ok(challengers.includes(waiting))
+  assert.equal(new Set([...next.courts[0].teamA, ...next.courts[0].teamB]).size, 4)
+  assert.equal(next.restQueue.length, 1)
 })
 
 test('单场地四人：胜方与负方拆开重组，不原样重赛', () => {
@@ -178,6 +187,151 @@ test('单场地四人：胜方与负方拆开重组，不原样重赛', () => {
   assert.equal(sameAsBefore, false)
 })
 
+test('国王模式：1 号场擂主与挑战者都保持整对不拆，其余场照常拆对', () => {
+  const session = makeSession(8, 2, { mode: king.GAME_MODE_KING })
+  const assignment = king.getCurrentAssignment(session)
+  const court1 = assignment.courts[0]
+  const court2 = assignment.courts[1]
+  const next = king.nextAssignment(assignment, resultsFor(assignment, () => 'A'), session.config, 2)
+  const nextTop = next.courts[0]
+  assert.deepEqual(nextTop.teamA.slice().sort(), court1.teamA.slice().sort())
+  assert.deepEqual(nextTop.teamB.slice().sort(), court2.teamA.slice().sort())
+  assert.deepEqual([...nextTop.teamA, ...nextTop.teamB].sort(), [...court1.teamA, ...court2.teamA].sort())
+})
+
+test('国王模式多轮：每轮所有人安排一次，1 号场始终是两整对', () => {
+  let session = makeSession(12, 3, { mode: king.GAME_MODE_KING })
+  for (let round = 1; round <= 8; round++) {
+    const assignment = king.getCurrentAssignment(session)
+    assert.equal(new Set(allIds(assignment)).size, 12)
+    session = king.completeRound(session, resultsFor(assignment, (court) => (court % 2 === 0 ? 'A' : 'B')))
+    const next = king.getCurrentAssignment(session)
+    assert.equal(next.courts.length, 3)
+  }
+  assert.equal(session.rounds.length, 8)
+})
+
+test('擂台模式：赢方升场、输方全部进候选池，1 号场擂主固定搭档守擂', () => {
+  const session = makeSession(8, 2, { mode: king.GAME_MODE_LADDER })
+  const assignment = king.getCurrentAssignment(session)
+  const court1 = assignment.courts[0]
+  const court2 = assignment.courts[1]
+  const next = king.nextAssignment(assignment, resultsFor(assignment, () => 'A'), session.config, 2)
+  const nextTop = next.courts[0]
+  const nextBottom = next.courts[1]
+  assert.deepEqual(nextTop.teamA.slice().sort(), court1.teamA.slice().sort())
+  assert.deepEqual(nextTop.teamB.slice().sort(), court2.teamA.slice().sort())
+  const bottomIds = [...nextBottom.teamA, ...nextBottom.teamB].sort()
+  const expectedPoll = [...court1.teamB, ...court2.teamB].sort()
+  assert.deepEqual(bottomIds, expectedPoll)
+  assert.equal(allIds(next).length, 8)
+  assert.equal(new Set(allIds(next)).size, 8)
+})
+
+test('擂台模式多轮：所有人每轮安排一次，轮空人数保持', () => {
+  let session = makeSession(10, 2, { mode: king.GAME_MODE_LADDER })
+  for (let round = 1; round <= 10; round++) {
+    const assignment = king.getCurrentAssignment(session)
+    const ids = allIds(assignment)
+    assert.equal(ids.length, 10)
+    assert.equal(new Set(ids).size, 10)
+    assert.equal(assignment.restQueue.length, 2)
+    session = king.completeRound(session, resultsFor(assignment, (court) => (court === 1 ? 'A' : 'B')))
+  }
+  assert.equal(session.rounds.length, 10)
+})
+
+test('擂台模式排名：赢一场 1 分、赢擂主战再 +1 分', () => {
+  let session = makeSession(8, 2, { mode: king.GAME_MODE_LADDER })
+  const assignment = king.getCurrentAssignment(session)
+  const court1 = assignment.courts[0]
+  const court2 = assignment.courts[1]
+  session = king.completeRound(session, resultsFor(assignment, () => 'A'))
+  const standings = king.computeStandings(session)
+  const byId = {}
+  standings.forEach((stat) => { byId[stat.id] = stat })
+  court1.teamA.forEach((id) => {
+    assert.equal(byId[id].wins, 1)
+    assert.equal(byId[id].kingWins, 1)
+    assert.equal(byId[id].points, 2)
+  })
+  court2.teamA.forEach((id) => {
+    assert.equal(byId[id].wins, 1)
+    assert.equal(byId[id].kingWins, 0)
+    assert.equal(byId[id].points, 1)
+  })
+  assert.equal(standings[0].points, 2)
+})
+
+test('中途加人：新球员进轮空队列，下一轮开始参与轮换', () => {
+  let session = makeSession(8, 2)
+  session = addPlayer(session, '小明')
+  assert.equal(session.players.length, 9)
+  assert.equal(session.changes.length, 1)
+  const assignment = king.getCurrentAssignment(session)
+  const newPlayer = session.players.filter((player) => player.name === '小明')[0]
+  assert.ok(assignment.restQueue.includes(newPlayer.id))
+  session = completeRound(session)
+  const next = king.getCurrentAssignment(session)
+  assert.ok(allIds(next).includes(newPlayer.id))
+  const standings = king.computeStandings(session)
+  assert.ok(standings.some((stat) => stat.name === '小明'))
+})
+
+test('中途加人：重名会被拒绝', () => {
+  const session = makeSession(8, 2)
+  const errors = king.validateRosterChange(session, { kind: 'add', name: '球员1' })
+  assert.ok(errors.some((message) => /已经有球员/.test(message)))
+  assert.throws(() => king.applyRosterChange(session, { kind: 'add', name: '球员1' }), /已经有球员/)
+})
+
+test('中途减人：轮空球员可直接离场，人数保持可排场', () => {
+  let session = addPlayer(makeSession(8, 2), '小明')
+  const assignment = king.getCurrentAssignment(session)
+  const leaving = assignment.restQueue[0]
+  session = king.applyRosterChange(session, { kind: 'remove', playerId: leaving })
+  assert.equal(session.players.length, 8)
+  assert.equal(session.leftPlayers.length, 1)
+  const next = king.getCurrentAssignment(session)
+  assert.equal(allIds(next).length, 8)
+  assert.ok(!allIds(next).includes(leaving))
+})
+
+test('中途减人：场上球员由轮空队列补位', () => {
+  let session = addPlayer(makeSession(8, 2), '小明')
+  const before = king.getCurrentAssignment(session)
+  const leaving = before.courts[1].teamA[0]
+  const substitute = before.restQueue[0]
+  session = king.applyRosterChange(session, { kind: 'remove', playerId: leaving })
+  const after = king.getCurrentAssignment(session)
+  const ids = allIds(after)
+  assert.ok(!ids.includes(leaving))
+  assert.ok(playingIds(after).includes(substitute))
+  assert.equal(new Set(ids).size, 8)
+})
+
+test('中途减人：场上没人可补位时会被拒绝', () => {
+  const session = makeSession(8, 2)
+  const assignment = king.getCurrentAssignment(session)
+  const leaving = assignment.courts[0].teamA[0]
+  const errors = king.validateRosterChange(session, { kind: 'remove', playerId: leaving })
+  assert.ok(errors.length > 0)
+  assert.ok(errors.some((message) => /人不够|没有轮空球员/.test(message)), errors.join('; '))
+  assert.throws(() => king.applyRosterChange(session, { kind: 'remove', playerId: leaving }))
+})
+
+test('撤销上一轮时一并回退该轮后的人员调整', () => {
+  let session = makeSession(8, 2)
+  session = completeRound(session)
+  session = addPlayer(session, '小明')
+  assert.equal(session.players.length, 9)
+  session = king.undoLastRound(session)
+  assert.equal(session.rounds.length, 0)
+  assert.equal(session.players.length, 8)
+  assert.equal(session.changes.length, 0)
+  assert.equal(new Set(allIds(king.getCurrentAssignment(session))).size, 8)
+})
+
 test('completeRound 校验结果，缺少胜方时抛错', () => {
   const session = makeSession(8, 2)
   assert.throws(() => king.completeRound(session, []), /还没选获胜方/)
@@ -187,7 +341,7 @@ test('completeRound 校验结果，缺少胜方时抛错', () => {
 })
 
 test('记比分模式校验比分', () => {
-  const session = makeSession(4, 1, king.SCORE_MODE_POINTS)
+  const session = makeSession(4, 1, { scoreMode: king.SCORE_MODE_POINTS })
   const assignment = king.getCurrentAssignment(session)
   assert.throws(() => king.completeRound(session, [{ court: 1, winner: 'A', scoreA: 5, scoreB: 5 }]), /不能相同/)
   assert.throws(() => king.completeRound(session, [{ court: 1, winner: 'A', scoreA: 9, scoreB: 11 }]), /比分应更高/)
@@ -213,24 +367,25 @@ test('撤销最后一轮后，当前对阵恢复为该轮的对阵', () => {
 })
 
 test('排名按胜场、胜率、净胜分排序，并统计轮空与国王场', () => {
-  let session = makeSession(4, 1, king.SCORE_MODE_POINTS)
+  let session = makeSession(4, 1, { scoreMode: king.SCORE_MODE_POINTS })
   const assignment = king.getCurrentAssignment(session)
   const teamA = assignment.courts[0].teamA.slice()
   const teamB = assignment.courts[0].teamB.slice()
   session = king.completeRound(session, [{ court: 1, winner: 'A', scoreA: 11, scoreB: 7 }])
   const standings = king.computeStandings(session)
-  const byName = {}
-  standings.forEach((stat) => { byName[stat.id] = stat })
+  const byId = {}
+  standings.forEach((stat) => { byId[stat.id] = stat })
   teamA.forEach((id) => {
-    assert.equal(byName[id].wins, 1)
-    assert.equal(byName[id].bestCourt, 1)
-    assert.equal(byName[id].kingRounds, 1)
-    assert.equal(byName[id].diff, 4)
-    assert.equal(byName[id].winRate, 1)
+    assert.equal(byId[id].wins, 1)
+    assert.equal(byId[id].bestCourt, 1)
+    assert.equal(byId[id].kingRounds, 1)
+    assert.equal(byId[id].kingWins, 1)
+    assert.equal(byId[id].diff, 4)
+    assert.equal(byId[id].winRate, 1)
   })
   teamB.forEach((id) => {
-    assert.equal(byName[id].losses, 1)
-    assert.equal(byName[id].diff, -4)
+    assert.equal(byId[id].losses, 1)
+    assert.equal(byId[id].diff, -4)
   })
   assert.equal(standings[0].rank, 1)
   assert.ok(teamA.includes(standings[0].id))
@@ -239,11 +394,11 @@ test('排名按胜场、胜率、净胜分排序，并统计轮空与国王场',
 test('轮空统计与总结、分享文本', () => {
   let session = makeSession(6, 1)
   const assignment = king.getCurrentAssignment(session)
-  const resting = assignment.restQueue[0].slice()
+  const resting = assignment.restQueue.slice()
   session = king.completeRound(session, resultsFor(assignment, () => 'A'))
   const standings = king.computeStandings(session)
   resting.forEach((id) => {
-    const stat = standings.find((item) => item.id === id)
+    const stat = standings.filter((item) => item.id === id)[0]
     assert.equal(stat.restRounds, 1)
     assert.equal(stat.played, 0)
   })
@@ -270,4 +425,5 @@ test('轮次视图带姓名，可用于历史回顾', () => {
   })
   const view = king.getRoundView(session, king.getCurrentAssignment(session))
   assert.equal(view.courts[0].isKing, true)
+  assert.equal(view.restQueue.length, 0)
 })

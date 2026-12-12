@@ -15,6 +15,7 @@
 
   var DEFAULT_SETTINGS = {
     courts: 2,
+    mode: 'classic',
     scoreMode: 'winner',
     targetScore: 11
   }
@@ -107,16 +108,22 @@
   function loadSettings () {
     var settings = safeGet(SETTINGS_KEY, null)
     if (!settings) return Object.assign({}, DEFAULT_SETTINGS)
+    var mode = settings.mode
+    if (mode !== 'classic' && mode !== 'king' && mode !== 'ladder') mode = 'classic'
     return {
       courts: Number(settings.courts) || DEFAULT_SETTINGS.courts,
+      mode: mode,
       scoreMode: settings.scoreMode === 'points' ? 'points' : 'winner',
       targetScore: Number(settings.targetScore) || DEFAULT_SETTINGS.targetScore
     }
   }
 
   function saveSettings (settings) {
+    var mode = settings.mode
+    if (mode !== 'classic' && mode !== 'king' && mode !== 'ladder') mode = 'classic'
     safeSet(SETTINGS_KEY, {
       courts: Number(settings.courts) || DEFAULT_SETTINGS.courts,
+      mode: mode,
       scoreMode: settings.scoreMode === 'points' ? 'points' : 'winner',
       targetScore: Number(settings.targetScore) || DEFAULT_SETTINGS.targetScore
     })

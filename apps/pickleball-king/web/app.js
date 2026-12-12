@@ -161,14 +161,21 @@
 
     var playing = build(
       names.slice(0, 10),
-      { courts: 2, scoreMode: 'points', targetScore: 11 },
+      { courts: 2, mode: 'classic', scoreMode: 'points', targetScore: 11 },
       2026121201,
       3,
       now - 75 * 60 * 1000
     )
+    var playingLadder = build(
+      names.slice(0, 10),
+      { courts: 2, mode: 'ladder', scoreMode: 'points', targetScore: 11 },
+      2026121203,
+      3,
+      now - 45 * 60 * 1000
+    )
     var finished = King.finishSession(build(
       names,
-      { courts: 3, scoreMode: 'points', targetScore: 11 },
+      { courts: 3, mode: 'classic', scoreMode: 'points', targetScore: 11 },
       2026121202,
       4,
       now - 26 * 60 * 60 * 1000
@@ -176,8 +183,9 @@
 
     return {
       roster: names,
-      settings: { courts: 2, scoreMode: 'points', targetScore: 11 },
+      settings: { courts: 2, mode: 'classic', scoreMode: 'points', targetScore: 11 },
       playing: playing,
+      playingLadder: playingLadder,
       finished: finished
     }
   }
@@ -202,6 +210,11 @@
       Store.saveRoster(data.roster)
       Store.saveSettings(data.settings)
       Store.saveSession(data.playing)
+      Store.addArchive(data.finished)
+    } else if (kind === 'ladder') {
+      Store.saveRoster(data.roster)
+      Store.saveSettings({ courts: 2, mode: 'ladder', scoreMode: 'points', targetScore: 11 })
+      Store.saveSession(data.playingLadder)
       Store.addArchive(data.finished)
     } else if (kind === 'report') {
       Store.saveRoster(data.roster)
