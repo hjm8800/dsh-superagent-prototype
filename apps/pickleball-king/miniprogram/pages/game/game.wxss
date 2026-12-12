@@ -1,0 +1,364 @@
+.game {
+  min-height: 100vh;
+}
+
+/* ---------- 顶部 ---------- */
+
+.hero {
+  padding: 26rpx 32rpx 34rpx;
+  border-radius: 0 0 36rpx 36rpx;
+  background: linear-gradient(160deg, #0b3d2e 0%, #12553f 62%, #176b50 100%);
+}
+
+.hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero__round {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+
+.hero__round-label {
+  font-size: 20rpx;
+  letter-spacing: 5rpx;
+  color: #f3c440;
+  font-weight: 700;
+}
+
+.hero__round-num {
+  font-size: 56rpx;
+  line-height: 1;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.hero__tools {
+  display: flex;
+  gap: 12rpx;
+}
+
+.hero__tool {
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 24rpx;
+}
+
+.hero__tool--disabled {
+  opacity: 0.32;
+}
+
+.hero__sub {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* ---------- 内容 ---------- */
+
+.body {
+  padding: 24rpx 28rpx 0;
+}
+
+/* ---------- 轮空排队 ---------- */
+
+.rest {
+  margin-bottom: 24rpx;
+  padding: 22rpx 24rpx;
+  border-radius: 24rpx;
+  background: #fff4d6;
+  border: 2rpx solid #f0d89a;
+}
+
+.rest__head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.rest__icon {
+  font-size: 26rpx;
+}
+
+.rest__title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #6b5410;
+}
+
+.rest__players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+.rest__player {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx 6rpx 6rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.rest__name {
+  font-size: 25rpx;
+  color: #4a3a08;
+  font-weight: 600;
+}
+
+.rest__note {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #8a7327;
+}
+
+/* ---------- 场地卡 ---------- */
+
+.court {
+  position: relative;
+  margin-bottom: 24rpx;
+  padding: 24rpx 26rpx 22rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  border: 2rpx solid transparent;
+  box-shadow: 0 10rpx 30rpx rgba(11, 61, 46, 0.06);
+}
+
+.court--king {
+  border-color: rgba(243, 196, 64, 0.85);
+  background: linear-gradient(180deg, #fffdf3 0%, #ffffff 62%);
+  box-shadow: 0 12rpx 34rpx rgba(190, 146, 20, 0.14);
+}
+
+.court__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.court__no {
+  font-size: 40rpx;
+  font-weight: 800;
+  color: #0b3d2e;
+  line-height: 1.1;
+}
+
+.court__unit {
+  margin-left: 4rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #8a968e;
+}
+
+.court__badge {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #e7f1ea;
+  color: #176b50;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.court__badge--king {
+  background: #f3c440;
+  color: #3a2c00;
+}
+
+.court__teams {
+  display: flex;
+  align-items: center;
+  margin-top: 22rpx;
+}
+
+.team {
+  flex: 1;
+  min-width: 0;
+}
+
+.team__label {
+  font-size: 20rpx;
+  letter-spacing: 3rpx;
+  color: #a2ada5;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.team__label--b {
+  text-align: right;
+}
+
+.team__players {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.player--b {
+  justify-content: flex-end;
+}
+
+.player__name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #17251e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.court__vs {
+  width: 84rpx;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.court__vs-text {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #c3cbc5;
+  letter-spacing: 2rpx;
+}
+
+.court__rule {
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx dashed #ece8da;
+  font-size: 22rpx;
+  color: #8a968e;
+}
+
+.court__last {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #a8812c;
+}
+
+.game-tip {
+  padding: 4rpx 30rpx 12rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: #98a49c;
+  text-align: center;
+}
+
+/* ---------- 结果录入 ---------- */
+
+.result {
+  margin-bottom: 20rpx;
+  padding: 22rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+}
+
+.result__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6rpx;
+}
+
+.result__court {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #17251e;
+}
+
+.result__tip {
+  font-size: 22rpx;
+  color: #a2ada5;
+}
+
+.result__tip--ok {
+  color: #176b50;
+  font-weight: 600;
+}
+
+.result__team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 20rpx;
+  border: 2rpx solid #eee9dd;
+  background: #faf8f2;
+}
+
+.result__team--selected {
+  border-color: #176b50;
+  background: #e9f4ed;
+}
+
+.result__players {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18rpx;
+  min-width: 0;
+}
+
+.result__player {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.result__name {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #2c3a33;
+}
+
+.result__score-wrap {
+  margin-left: 12rpx;
+}
+
+.result__score {
+  width: 112rpx;
+  height: 62rpx;
+  border-radius: 12rpx;
+  border: 1rpx solid #e2dccd;
+  background: #ffffff;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #17251e;
+}
+
+.result__score-ph {
+  font-size: 22rpx;
+  color: #c0c7c1;
+  font-weight: 400;
+}
+
+.result__check {
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 36rpx;
+  margin-left: 14rpx;
+  border-radius: 50%;
+  border: 2rpx solid #d8d2c2;
+  color: transparent;
+  font-size: 22rpx;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.result__team--selected .result__check {
+  border-color: #176b50;
+  background: #176b50;
+  color: #ffffff;
+}

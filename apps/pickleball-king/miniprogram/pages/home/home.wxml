@@ -1,0 +1,152 @@
+<view class="home">
+  <view class="hero">
+    <view class="hero__glow"></view>
+    <view class="hero__main">
+      <view class="hero__kicker">KING OF THE COURT</view>
+      <view class="hero__title">今晚，谁当国王？</view>
+      <view class="hero__sub">升降场 · 每轮换搭档 · 胜者登顶</view>
+      <view class="hero__meta">
+        <view class="hero__meta-item">
+          <text class="hero__num">{{players.length}}</text>
+          <text class="hero__label">球员</text>
+        </view>
+        <view class="hero__line"></view>
+        <view class="hero__meta-item">
+          <text class="hero__num">{{courts}}</text>
+          <text class="hero__label">场地</text>
+        </view>
+        <view class="hero__line"></view>
+        <view class="hero__meta-item">
+          <text class="hero__num">{{restingCount}}</text>
+          <text class="hero__label">轮空/轮</text>
+        </view>
+      </view>
+    </view>
+    <view class="hero__ball">
+      <view class="hero__hole" wx:for="{{holes}}" wx:key="*this" style="{{item}}"></view>
+    </view>
+    <view class="hero__date">{{todayLabel}}</view>
+  </view>
+
+  <view class="resume" wx:if="{{resume}}" bindtap="resumeGame" hover-class="resume--hover">
+    <view class="resume__icon">▶</view>
+    <view class="resume__main">
+      <view class="resume__title">上一场还没打完</view>
+      <view class="resume__sub">第 {{resume.nextRound}} 轮 · {{resume.playerCount}} 人 · {{resume.courts}} 片场 · 已打 {{resume.rounds}} 轮</view>
+    </view>
+    <view class="resume__arrow">›</view>
+  </view>
+
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">本场球员</text>
+      <text class="section-badge">{{players.length}} 人</text>
+    </view>
+
+    <view class="chips" wx:if="{{players.length}}">
+      <view class="chip" wx:for="{{players}}" wx:key="name">
+        <view class="avatar avatar--sm" style="background: {{item.color}}">{{item.initial}}</view>
+        <text class="chip__name">{{item.name}}</text>
+        <view class="chip__x" data-name="{{item.name}}" catchtap="removePlayer">×</view>
+      </view>
+    </view>
+    <view class="empty-note" wx:else>
+      添加至少 4 位球友。国王赛按双打配对，每轮胜方升场、负方降场。
+    </view>
+
+    <view class="add-row">
+      <input
+        class="add-row__input"
+        placeholder="输入球友名字，如「阿强」"
+        placeholder-class="add-row__placeholder"
+        value="{{nameInput}}"
+        maxlength="12"
+        confirm-type="done"
+        bindinput="onNameInput"
+        bindconfirm="addPlayer"
+      />
+      <view class="add-row__btn {{nameInput ? 'add-row__btn--active' : ''}}" bindtap="addPlayer">添加</view>
+    </view>
+
+    <view class="quick-row" wx:if="{{lastRoster.length}}">
+      <text class="link" bindtap="loadRoster">载入上次名单（{{lastRoster.length}} 人）</text>
+      <text class="link link--danger" wx:if="{{players.length}}" bindtap="clearPlayers">清空</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">场地与赛制</text>
+      <text class="tag">2 人一队</text>
+    </view>
+
+    <view class="setting">
+      <view class="setting__label">
+        <text class="setting__name">场地数量</text>
+        <text class="setting__note">每片场地 4 人同时打</text>
+      </view>
+      <view class="stepper">
+        <view class="stepper__btn {{courts <= 1 ? 'stepper__btn--disabled' : ''}}" data-delta="-1" bindtap="changeCourts">−</view>
+        <text class="stepper__value">{{courts}}</text>
+        <view class="stepper__btn {{courts >= maxCourts ? 'stepper__btn--disabled' : ''}}" data-delta="1" bindtap="changeCourts">+</view>
+      </view>
+    </view>
+
+    <view class="setting">
+      <view class="setting__label">
+        <text class="setting__name">计分方式</text>
+        <text class="setting__note">只记胜负更快，记比分可算净胜分</text>
+      </view>
+      <view class="segmented">
+        <view class="segmented__item {{scoreMode === 'winner' ? 'segmented__item--active' : ''}}" data-mode="winner" bindtap="changeScoreMode">只记胜负</view>
+        <view class="segmented__item {{scoreMode === 'points' ? 'segmented__item--active' : ''}}" data-mode="points" bindtap="changeScoreMode">记比分</view>
+      </view>
+    </view>
+
+    <view class="setting setting--score" wx:if="{{scoreMode === 'points'}}">
+      <view class="setting__label">
+        <text class="setting__name">每局目标分</text>
+      </view>
+      <view class="score-options">
+        <view
+          class="score-option {{targetScore === item ? 'score-option--active' : ''}}"
+          wx:for="{{targetOptions}}"
+          wx:key="*this"
+          data-score="{{item}}"
+          bindtap="changeTargetScore"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <view class="hint-line">{{settingHint}}</view>
+  </view>
+
+  <view class="card" wx:if="{{archive.length}}">
+    <view class="section-head">
+      <text class="section-title">历史场次</text>
+      <text class="muted">最近 {{archive.length}} 场</text>
+    </view>
+    <view class="archive" wx:for="{{archive}}" wx:key="id" data-id="{{item.id}}" bindtap="viewArchive" hover-class="archive--hover">
+      <view class="archive__main">
+        <text class="archive__date">{{item.dateLabel}}</text>
+        <text class="archive__sub">{{item.rounds}} 轮 · {{item.playerCount}} 人 · {{item.courts}} 片场</text>
+      </view>
+      <view class="archive__winner">
+        <text class="archive__crown">👑</text>
+        <text class="archive__name">{{item.champion}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="foot-links">
+    <text class="foot-links__item" bindtap="goRules">玩法规则</text>
+    <text class="foot-links__dot">·</text>
+    <text class="foot-links__item" bindtap="goRank">战绩排名</text>
+  </view>
+
+  <view class="bottom-space"></view>
+
+  <view class="fixed-bar">
+    <button class="primary-btn" bindtap="startGame" hover-class="btn-hover">开始国王赛</button>
+  </view>
+</view>

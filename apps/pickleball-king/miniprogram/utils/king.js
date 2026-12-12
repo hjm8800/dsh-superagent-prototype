@@ -1,0 +1,563 @@
+/**
+ * 匹克球国王赛（King of the Court）核心算法。
+ *
+ * 纯函数模块：不依赖 wx / DOM / 时间格式，可直接用 Node 单元测试。
+ * 规则：
+ *  - 场地按 1 号（国王场）到 N 号（最低场）排序，每片场地 4 人、两队双打。
+ *  - 每轮结束后：胜方升一片场，负方降一片场；1 号场胜方留下（无法再升），
+ *    最低场负方留下（无法再降）。
+ *  - 有排队轮空的人时：最低场负方下到场边排队，排队最久的一对补进最低场。
+ *  - 每轮拆开搭档重新配对：把升降后同场地的两对拆开，交叉组成新的两队。
+ *  - 只有一片场地且没有排队时：胜方与负方拆开重组，避免连续打同一对。
+ */
+'use strict'
+
+var SCORE_MODE_WINNER = 'winner'
+var SCORE_MODE_POINTS = 'points'
+var MAX_COURTS = 4
+var MIN_PLAYERS = 4
+var MAX_NAME_LENGTH = 12
+
+function uid (prefix) {
+  return (prefix || 'id') + '_' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36)
+}
+
+function clamp (value, min, max) {
+  var n = Number(value)
+  if (!isFinite(n)) n = min
+  n = Math.round(n)
+  return Math.min(max, Math.max(min, n))
+}
+
+/** 可注入随机源（默认 Math.random），测试时传固定种子的 rng。 */
+function createRng (seed) {
+  var a = (Number(seed) || 1) >>> 0
+  return function () {
+    a |= 0
+    a = (a + 0x6D2B79F5) | 0
+    var t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function shuffle (list, rng) {
+  var arr = list.slice()
+  var rand = typeof rng === 'function' ? rng : Math.random
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1))
+    var tmp = arr[i]
+    arr[i] = arr[j]
+    arr[j] = tmp
+  }
+  return arr
+}
+
+/** 接受 ['张三', {id, name}] 两种输入，返回 {id, name} 列表（去掉空名、去重 id）。 */
+function normalizePlayers (input) {
+  var players = []
+  var usedIds = {}
+  ;(input || []).forEach(function (item) {
+    var raw = typeof item === 'string' ? item : (item && item.name) || ''
+    var name = String(raw).trim()
+    if (!name) return
+    var id = item && item.id ? String(item.id) : ''
+    if (!id || usedIds[id]) id = uid('p')
+    usedIds[id] = true
+    players.push({ id: id, name: name.slice(0, MAX_NAME_LENGTH) })
+  })
+  return players
+}
+
+function normalizeConfig (input) {
+  var cfg = input || {}
+  return {
+    courts: clamp(cfg.courts == null ? 1 : cfg.courts, 1, MAX_COURTS),
+    scoreMode: cfg.scoreMode === SCORE_MODE_POINTS ? SCORE_MODE_POINTS : SCORE_MODE_WINNER,
+    targetScore: clamp(cfg.targetScore == null ? 11 : cfg.targetScore, 1, 99)
+  }
+}
+
+/** 起始前的规则校验，返回 {ok, errors:[中文提示]}。 */
+function validateSetup (playersInput, configInput) {
+  var players = Array.isArray(playersInput) ? playersInput : []
+  var config = normalizeConfig(configInput)
+  var errors = []
+  var playing = config.courts * 4
+  var resting = players.length - playing
+
+  if (players.length < MIN_PLAYERS) {
+    errors.push('至少需要 ' + MIN_PLAYERS + ' 名球员')
+  }
+  if (players.length % 2 !== 0) {
+    errors.push('球员人数需为偶数：国王赛按 2 人配对升降')
+  }
+  if (players.length > 0 && players.length < playing) {
+    errors.push(config.courts + ' 片场地需要 ' + playing + ' 人，当前只有 ' + players.length + ' 人')
+  }
+  if (resting > 0 && resting % 2 !== 0) {
+    errors.push('轮空多出 ' + resting + ' 人，需为偶数；请增减 1 人或调整场地数')
+  }
+
+  var names = {}
+  players.forEach(function (item) {
+    var name = String(typeof item === 'string' ? item : (item && item.name) || '').trim()
+    if (!name) return
+    names[name] = (names[name] || 0) + 1
+  })
+  Object.keys(names).forEach(function (name) {
+    if (names[name] > 1) errors.push('球员「' + name + '」重复了')
+  })
+
+  return {
+    ok: errors.length === 0,
+    errors: errors,
+    playerCount: players.length,
+    courts: config.courts,
+    resting: resting > 0 ? resting : 0
+  }
+}
+
+function buildAssignment (players, courts) {
+  var assignment = { courts: [], restQueue: [] }
+  for (var i = 0; i < courts; i++) {
+    var group = players.slice(i * 4, i * 4 + 4)
+    assignment.courts.push({
+      court: i + 1,
+      teamA: [group[0].id, group[1].id],
+      teamB: [group[2].id, group[3].id]
+    })
+  }
+  for (var j = courts * 4; j + 1 < players.length; j += 2) {
+    assignment.restQueue.push([players[j].id, players[j + 1].id])
+  }
+  return assignment
+}
+
+function cloneAssignment (assignment) {
+  return {
+    courts: assignment.courts.map(function (court) {
+      return {
+        court: court.court,
+        teamA: court.teamA.slice(),
+        teamB: court.teamB.slice()
+      }
+    }),
+    restQueue: assignment.restQueue.map(function (pair) { return pair.slice() })
+  }
+}
+
+/** 创建一场比赛。抛出带 validation 字段的 Error 表示参数不合法。 */
+function createSession (options) {
+  var opts = options || {}
+  var players = normalizePlayers(opts.players)
+  var config = normalizeConfig(opts.config)
+  var check = validateSetup(players, config)
+  if (!check.ok) {
+    var error = new Error(check.errors[0] || '无法开始比赛')
+    error.validation = check.errors
+    throw error
+  }
+  var rng = typeof opts.rng === 'function' ? opts.rng : Math.random
+  var now = opts.now || Date.now()
+  var shuffled = shuffle(players, rng)
+  return {
+    version: 1,
+    id: uid('s'),
+    createdAt: now,
+    updatedAt: now,
+    status: 'playing',
+    config: config,
+    players: players,
+    initial: buildAssignment(shuffled, config.courts),
+    rounds: []
+  }
+}
+
+function splitPairPair (pairP, pairQ, flip) {
+  // 两对都拆开，交叉配对（保证每队各含原两对中的一人）。
+  if (flip) return [[pairP[0], pairQ[0]], [pairP[1], pairQ[1]]]
+  return [[pairP[0], pairQ[1]], [pairP[1], pairQ[0]]]
+}
+
+function pickWinnerLoser (court, result) {
+  if (result.winner === 'A') {
+    return { winner: court.teamA.slice(), loser: court.teamB.slice() }
+  }
+  return { winner: court.teamB.slice(), loser: court.teamA.slice() }
+}
+
+/**
+ * 根据本轮结果算出下一轮对阵。
+ * @param {object} assignment 本轮各场地队伍与排队顺序
+ * @param {Array} results [{court, winner:'A'|'B', scoreA?, scoreB?}]
+ * @param {object} config {courts, scoreMode}
+ * @param {number} roundNumber 下一轮轮次（仅用于左右队顺序的奇偶变化）
+ */
+function nextAssignment (assignment, results, config, roundNumber) {
+  var courtCount = assignment.courts.length
+  var byCourt = {}
+  ;(results || []).forEach(function (result) {
+    if (result && result.court) byCourt[result.court] = result
+  })
+
+  var winners = {}
+  var losers = {}
+  assignment.courts.forEach(function (court) {
+    var result = byCourt[court.court]
+    if (!result || (result.winner !== 'A' && result.winner !== 'B')) {
+      throw new Error(court.court + ' 号场缺少有效结果')
+    }
+    var picked = pickWinnerLoser(court, result)
+    winners[court.court] = picked.winner
+    losers[court.court] = picked.loser
+  })
+
+  var queue = assignment.restQueue.map(function (pair) { return pair.slice() })
+  var roundNo = Number(roundNumber) || 1
+  var flip = roundNo % 2 === 0
+  var nextCourts = []
+
+  if (courtCount === 1) {
+    if (queue.length > 0) {
+      // 单场地有排队：胜方搭档保持不变守擂，排队最久的一对上场挑战。
+      var challenger = queue.shift()
+      queue.push(losers[1])
+      nextCourts.push({ court: 1, teamA: winners[1], teamB: challenger })
+    } else {
+      // 只有 4 人：胜方与负方拆开重组，避免一直打同一对。
+      var recombined = splitPairPair(winners[1], losers[1], flip)
+      nextCourts.push({ court: 1, teamA: recombined[0], teamB: recombined[1] })
+    }
+    return { courts: nextCourts, restQueue: queue }
+  }
+
+  for (var k = 1; k <= courtCount; k++) {
+    var pairUp = null
+    var pairDown = null
+    if (k === 1) {
+      // 国王场：守擂胜方 + 2 号场胜方升上来。
+      pairUp = winners[1]
+      pairDown = winners[2]
+    } else if (k === courtCount) {
+      // 最低场：上一场负方降下来 + 最低场负方留下（有人排队则换排队的一对）。
+      pairUp = losers[k - 1]
+      if (queue.length > 0) {
+        pairDown = queue.shift()
+        queue.push(losers[k])
+      } else {
+        pairDown = losers[k]
+      }
+    } else {
+      // 中间场：上一场负方降下来 + 下一场胜方升上来。
+      pairUp = losers[k - 1]
+      pairDown = winners[k + 1]
+    }
+    var teams = splitPairPair(pairUp, pairDown, flip)
+    nextCourts.push({ court: k, teamA: teams[0], teamB: teams[1] })
+  }
+
+  return { courts: nextCourts, restQueue: queue }
+}
+
+/** 当前（下一轮）对阵；比赛结束后返回 null。 */
+function getCurrentAssignment (session) {
+  if (!session || session.status === 'finished') return null
+  if (!session.rounds.length) return cloneAssignment(session.initial)
+  var last = session.rounds[session.rounds.length - 1]
+  return nextAssignment(last.assignment, last.results, session.config, last.number + 1)
+}
+
+function validateResults (assignment, results, config) {
+  var errors = []
+  var byCourt = {}
+  ;(results || []).forEach(function (result) {
+    if (result && result.court) byCourt[result.court] = result
+  })
+  var pointsMode = config.scoreMode === SCORE_MODE_POINTS
+  assignment.courts.forEach(function (court) {
+    var result = byCourt[court.court]
+    if (!result) {
+      errors.push(court.court + ' 号场还没选获胜方')
+      return
+    }
+    if (result.winner !== 'A' && result.winner !== 'B') {
+      errors.push(court.court + ' 号场获胜方无效')
+      return
+    }
+    if (!pointsMode) return
+    var scoreA = Number(result.scoreA)
+    var scoreB = Number(result.scoreB)
+    if (!isFinite(scoreA) || !isFinite(scoreB) || scoreA < 0 || scoreB < 0 ||
+        String(result.scoreA).trim() === '' || String(result.scoreB).trim() === '') {
+      errors.push(court.court + ' 号场请填写双方比分')
+      return
+    }
+    if (scoreA === scoreB) {
+      errors.push(court.court + ' 号场比分不能相同')
+      return
+    }
+    var winnerScore = result.winner === 'A' ? scoreA : scoreB
+    var loserScore = result.winner === 'A' ? scoreB : scoreA
+    if (winnerScore < loserScore) {
+      errors.push(court.court + ' 号场获胜方比分应更高')
+    }
+  })
+  return errors
+}
+
+/** 结算一轮，返回新的 session（不修改入参）。 */
+function completeRound (session, results, now) {
+  var assignment = getCurrentAssignment(session)
+  if (!assignment) throw new Error('比赛已经结束')
+  var errors = validateResults(assignment, results, session.config)
+  if (errors.length) {
+    var error = new Error(errors[0])
+    error.validation = errors
+    throw error
+  }
+  var pointsMode = session.config.scoreMode === SCORE_MODE_POINTS
+  var cleaned = assignment.courts.map(function (court) {
+    var raw = null
+    ;(results || []).forEach(function (item) {
+      if (item && item.court === court.court) raw = item
+    })
+    var result = { court: court.court, winner: raw.winner }
+    if (pointsMode) {
+      result.scoreA = Number(raw.scoreA)
+      result.scoreB = Number(raw.scoreB)
+    }
+    return result
+  })
+  var timestamp = now || Date.now()
+  return Object.assign({}, session, {
+    rounds: session.rounds.concat([{
+      number: session.rounds.length + 1,
+      assignment: cloneAssignment(assignment),
+      results: cleaned,
+      createdAt: timestamp
+    }]),
+    updatedAt: timestamp
+  })
+}
+
+/** 撤销最后一轮；没有轮次时原样返回。 */
+function undoLastRound (session, now) {
+  if (!session || !session.rounds.length) return session
+  return Object.assign({}, session, {
+    rounds: session.rounds.slice(0, -1),
+    updatedAt: now || Date.now()
+  })
+}
+
+function finishSession (session, now) {
+  var timestamp = now || Date.now()
+  return Object.assign({}, session, {
+    status: 'finished',
+    endedAt: timestamp,
+    updatedAt: timestamp
+  })
+}
+
+/** 每个球员的统计与排名数据。 */
+function computeStandings (session) {
+  var pointsMode = session.config.scoreMode === SCORE_MODE_POINTS
+  var statsMap = {}
+  session.players.forEach(function (player) {
+    statsMap[player.id] = {
+      id: player.id,
+      name: player.name,
+      played: 0,
+      wins: 0,
+      losses: 0,
+      pointsFor: 0,
+      pointsAgainst: 0,
+      diff: 0,
+      winRate: 0,
+      streak: 0,
+      bestStreak: 0,
+      bestCourt: 0,
+      kingRounds: 0,
+      restRounds: 0,
+      lastResult: '',
+      lastCourt: 0
+    }
+  })
+
+  session.rounds.forEach(function (round) {
+    var byCourt = {}
+    round.results.forEach(function (result) { byCourt[result.court] = result })
+    round.assignment.courts.forEach(function (court) {
+      var result = byCourt[court.court]
+      if (!result) return
+      var winningTeam = result.winner === 'A' ? court.teamA : court.teamB
+      var losingTeam = result.winner === 'A' ? court.teamB : court.teamA
+      var scoreA = pointsMode ? Number(result.scoreA) : 0
+      var scoreB = pointsMode ? Number(result.scoreB) : 0
+
+      function applyTeam (team, isWin, isTeamA) {
+        team.forEach(function (playerId) {
+          var stat = statsMap[playerId]
+          if (!stat) return
+          stat.played += 1
+          stat.lastCourt = court.court
+          if (!stat.bestCourt || court.court < stat.bestCourt) stat.bestCourt = court.court
+          if (court.court === 1) stat.kingRounds += 1
+          if (isWin) {
+            stat.wins += 1
+            stat.streak += 1
+            if (stat.streak > stat.bestStreak) stat.bestStreak = stat.streak
+            stat.lastResult = 'win'
+          } else {
+            stat.losses += 1
+            stat.streak = 0
+            stat.lastResult = 'loss'
+          }
+          if (pointsMode) {
+            stat.pointsFor += isTeamA ? scoreA : scoreB
+            stat.pointsAgainst += isTeamA ? scoreB : scoreA
+          }
+        })
+      }
+
+      applyTeam(winningTeam, true, result.winner === 'A')
+      applyTeam(losingTeam, false, result.winner === 'B')
+    })
+    round.assignment.restQueue.forEach(function (pair) {
+      pair.forEach(function (playerId) {
+        var stat = statsMap[playerId]
+        if (stat) stat.restRounds += 1
+      })
+    })
+  })
+
+  var standings = Object.keys(statsMap).map(function (playerId) {
+    var stat = statsMap[playerId]
+    stat.diff = stat.pointsFor - stat.pointsAgainst
+    stat.winRate = stat.played > 0 ? stat.wins / stat.played : 0
+    return stat
+  })
+
+  standings.sort(function (a, b) {
+    if (b.wins !== a.wins) return b.wins - a.wins
+    if (b.winRate !== a.winRate) return b.winRate - a.winRate
+    if (b.diff !== a.diff) return b.diff - a.diff
+    if (a.restRounds !== b.restRounds) return a.restRounds - b.restRounds
+    return a.name.localeCompare(b.name, 'zh-Hans-CN')
+  })
+
+  return standings.map(function (stat, index) {
+    return Object.assign({}, stat, { rank: index + 1 })
+  })
+}
+
+/** 当前对阵 + 轮空排队，转成页面直接可用的展示数据。 */
+function getRoundView (session, assignment) {
+  if (!session || !assignment) return null
+  var names = {}
+  session.players.forEach(function (player) { names[player.id] = player.name })
+  var toPlayer = function (id) {
+    return { id: id, name: names[id] || '?' }
+  }
+  return {
+    courts: assignment.courts.map(function (court) {
+      return {
+        court: court.court,
+        isKing: court.court === 1,
+        teamA: court.teamA.map(toPlayer),
+        teamB: court.teamB.map(toPlayer)
+      }
+    }),
+    restQueue: assignment.restQueue.map(function (pair) {
+      return pair.map(toPlayer)
+    })
+  }
+}
+
+/** 历史轮次（用于排名页/游戏页回顾）带姓名。 */
+function getRoundsView (session) {
+  var names = {}
+  session.players.forEach(function (player) { names[player.id] = player.name })
+  var toPlayer = function (id) { return { id: id, name: names[id] || '?' } }
+  return session.rounds.map(function (round) {
+    var byCourt = {}
+    round.results.forEach(function (result) { byCourt[result.court] = result })
+    return {
+      number: round.number,
+      courts: round.assignment.courts.map(function (court) {
+        var result = byCourt[court.court] || {}
+        var aWon = result.winner === 'A'
+        return {
+          court: court.court,
+          teamA: court.teamA.map(toPlayer),
+          teamB: court.teamB.map(toPlayer),
+          winner: result.winner || '',
+          winnerTeam: aWon ? 'A' : (result.winner === 'B' ? 'B' : ''),
+          scoreA: result.scoreA,
+          scoreB: result.scoreB
+        }
+      }),
+      resting: round.assignment.restQueue.map(function (pair) {
+        return pair.map(toPlayer)
+      })
+    }
+  })
+}
+
+/** 一场比赛的概要，用于历史场次列表。 */
+function summarizeSession (session) {
+  var standings = computeStandings(session)
+  return {
+    id: session.id,
+    createdAt: session.createdAt,
+    endedAt: session.endedAt,
+    status: session.status,
+    playerCount: session.players.length,
+    courts: session.config.courts,
+    rounds: session.rounds.length,
+    champion: standings.length ? standings[0].name : '',
+    players: session.players.map(function (player) { return player.name })
+  }
+}
+
+/** 生成可以发到微信群里的战绩文本。 */
+function buildShareText (session) {
+  var standings = computeStandings(session)
+  var lines = []
+  lines.push('匹克球国王赛 · 战报')
+  lines.push('共 ' + session.rounds.length + ' 轮 · ' + session.players.length + ' 人 · ' + session.config.courts + ' 片场')
+  lines.push('')
+  standings.forEach(function (stat) {
+    lines.push(stat.rank + '. ' + stat.name + '  胜 ' + stat.wins + ' 负 ' + stat.losses +
+      ' · 胜率 ' + Math.round(stat.winRate * 100) + '%' +
+      (session.config.scoreMode === SCORE_MODE_POINTS ? ' · 净胜分 ' + (stat.diff > 0 ? '+' : '') + stat.diff : ''))
+  })
+  if (standings.length) lines.push('')
+  if (standings.length) lines.push('👑 本场国王：' + standings[0].name)
+  return lines.join('\n')
+}
+
+module.exports = {
+  SCORE_MODE_WINNER: SCORE_MODE_WINNER,
+  SCORE_MODE_POINTS: SCORE_MODE_POINTS,
+  MAX_COURTS: MAX_COURTS,
+  MIN_PLAYERS: MIN_PLAYERS,
+  MAX_NAME_LENGTH: MAX_NAME_LENGTH,
+  createRng: createRng,
+  clamp: clamp,
+  normalizePlayers: normalizePlayers,
+  normalizeConfig: normalizeConfig,
+  validateSetup: validateSetup,
+  createSession: createSession,
+  nextAssignment: nextAssignment,
+  getCurrentAssignment: getCurrentAssignment,
+  validateResults: validateResults,
+  completeRound: completeRound,
+  undoLastRound: undoLastRound,
+  finishSession: finishSession,
+  computeStandings: computeStandings,
+  getRoundView: getRoundView,
+  getRoundsView: getRoundsView,
+  summarizeSession: summarizeSession,
+  buildShareText: buildShareText
+}

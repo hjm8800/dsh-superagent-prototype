@@ -1,0 +1,19 @@
+{
+  "name": "pickleball-king-miniprogram",
+  "version": "1.0.0",
+  "private": true,
+  "description": "匹克球国王赛（King of the Court）微信小程序：报名、排场、升降级、每轮换搭档、战绩排名。",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test",
+    "validate": "node scripts/validate.js",
+    "check": "npm run validate && npm test"
+  },
+  "keywords": [
+    "pickleball",
+    "king-of-the-court",
+    "wechat",
+    "miniprogram"
+  ],
+  "license": "MIT"
+}

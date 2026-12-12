@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "战绩排名",
+  "navigationBarBackgroundColor": "#0B3D2E",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#F4F1E8",
+  "enablePullDownRefresh": false
+}
