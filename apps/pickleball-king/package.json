@@ -1,0 +1,19 @@
+{
+  "name": "pickleball-king-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "匹克球国王赛（King of the Court）网页版：排场、升降级、每轮换搭档、轮空排队、战绩排名。",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test",
+    "validate": "node scripts/validate.js",
+    "check": "npm run validate && npm test"
+  },
+  "keywords": [
+    "pickleball",
+    "king-of-the-court",
+    "web-app"
+  ],
+  "license": "MIT"
+}

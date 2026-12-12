@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>匹克球国王 · 排名战报</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="hero hero--compact">
+    <div class="hero__glow"></div>
+    <div class="hero__kicker" id="rankKicker">LIVE STANDINGS</div>
+    <h1 class="hero__title" id="rankTitle">当前排名</h1>
+    <p class="hero__sub" id="rankMeta"></p>
+    <div class="hero__champion" id="championBar" hidden>
+      <span>👑</span>
+      <span class="hero__champion-name" id="championName"></span>
+      <span class="hero__champion-label" id="championLabel">暂时领跑</span>
+    </div>
+  </header>
+
+  <main class="body">
+    <div class="rank-empty" id="emptyState" hidden>
+      <div class="rank-empty__ball">🎾</div>
+      <div class="rank-empty__title">还没有比赛记录</div>
+      <div class="rank-empty__sub">先开一场国王赛，这里会出现排名和每轮对阵。</div>
+      <a class="primary-btn" href="index.html" style="display:block;text-align:center;line-height:50px">去开一场</a>
+    </div>
+
+    <div id="content" hidden>
+      <div class="card no-rounds" id="noRounds" hidden>
+        第一轮还没录结果。打完第一轮后，这里会按胜场、胜率和净胜分排出名次。
+      </div>
+
+      <section class="card" id="podiumCard" hidden>
+        <div class="podium" id="podium"></div>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">全部球员</h2>
+          <span class="muted" id="standingsCount"></span>
+        </div>
+        <div id="standings"></div>
+      </section>
+
+      <section class="card" id="historyCard" hidden>
+        <div class="card__head">
+          <h2 class="card__title">对阵记录</h2>
+          <span class="muted" id="historyCount"></span>
+        </div>
+        <div id="history"></div>
+      </section>
+
+      <nav class="foot-links">
+        <a href="index.html">返回首页</a>
+        <span>·</span>
+        <a href="rules.html">玩法规则</a>
+      </nav>
+      <div class="bottom-space"></div>
+    </div>
+  </main>
+
+  <div class="fixed-bar fixed-bar--split" id="actionBar" hidden>
+    <button class="primary-btn primary-btn--plain" id="copyBtn" type="button">复制战绩</button>
+    <button class="primary-btn" id="primaryAction" type="button">继续比赛</button>
+  </div>
+</div>
+
+<script src="../engine/king.js"></script>
+<script src="store.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+<script src="rank.js"></script>
+</body>
+</html>
